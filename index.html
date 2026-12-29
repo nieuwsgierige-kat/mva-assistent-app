@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MVA-assistent</title>
+<style>
+/* Layout: sidebar (post, presets, choices, fields) left; four formatted language outputs right; stacks on phones */
+:root{
+  --bg:#EFF4F8; --surface:#FFFFFF; --line:#CFDDE8; --fg:#1A1A1A; --muted:#535A63;
+  --accent:#154273; --accent-soft:#DDE8F2; --fill:#DCEBF5; --fill-fg:#0B3B66;
+  --warn:#9a5b00; --warn-soft:#fdf0d9; --danger:#b42318; --danger-fill:#b42318; --danger-soft:#fdeae8; --link:#01689B;
+  --band:linear-gradient(90deg,#154273,#154273);
+  --f-body:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --f-mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1B2C; --surface:#16263B; --line:#2A3E57; --fg:#EEF3F8; --muted:#A9B8C8;
+  --accent:#8FCAE7; --accent-soft:#1F3A57; --fill:#1E3550; --fill-fg:#CFE6F5;
+  --warn:#f0b357; --warn-soft:#3a2b12; --danger:#f07068; --danger-fill:#b3261e; --danger-soft:#3b1816; --link:#8FCAE7; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1B2C; --surface:#16263B; --line:#2A3E57; --fg:#EEF3F8; --muted:#A9B8C8;
+  --accent:#8FCAE7; --accent-soft:#1F3A57; --fill:#1E3550; --fill-fg:#CFE6F5;
+  --warn:#f0b357; --warn-soft:#3a2b12; --danger:#f07068; --danger-fill:#b3261e; --danger-soft:#3b1816; --link:#8FCAE7; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1400px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-bottom:12px;border-bottom:3px solid transparent;border-image:var(--band) 1}
+h1{font-size:1.5rem;font-weight:700;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);font-size:.9rem}
+.savebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.seg.themeseg{grid-template-columns:repeat(3,auto)}
+.seg.themeseg button{padding:5px 12px;font-size:.85rem}
+.grid{display:grid;grid-template-columns:minmax(270px,330px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px;min-width:0}
+.label{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.fname{font-family:var(--f-mono);font-size:.8rem;font-weight:500;color:var(--fg);overflow-wrap:anywhere}
+.field{display:grid;gap:5px}
+#fields{display:grid;gap:14px}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.x{border:0;background:none;color:var(--muted);font:inherit;font-size:.78rem;font-weight:600;padding:2px 6px;border-radius:5px;cursor:pointer}
+.x:hover{background:var(--warn-soft);color:var(--warn)}
+.hiddenlist{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.restore{border:1px dashed var(--line);background:none;color:var(--muted);font-family:var(--f-mono);font-size:.75rem;padding:2px 8px;border-radius:5px;cursor:pointer}
+.restore:hover{color:var(--fg);border-color:var(--accent)}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
+textarea{font-family:var(--f-mono);font-size:.82rem;line-height:1.6;min-height:340px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--bg);color:var(--fg);padding:9px 6px;font:inherit;font-weight:600;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.hint{font-size:.8rem;color:var(--muted);margin:0}
+.check{display:flex;gap:8px;align-items:center;font-size:.82rem;color:var(--muted);cursor:pointer}
+.perlang{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;padding-left:10px;border-left:2px solid var(--accent-soft)}
+.perlang span{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);text-transform:uppercase}
+hr{border:0;border-top:1px solid var(--line);margin:2px 0}
+/* template picker */
+.tpllist{display:grid;gap:2px;max-height:330px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--bg)}
+.tplgroup{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:8px 8px 3px}
+.tplgroup:first-child{padding-top:2px}
+.opt{display:block;width:100%;text-align:left;border:0;background:none;color:var(--fg);font:inherit;font-size:.88rem;line-height:1.35;padding:7px 9px;border-radius:6px;cursor:pointer}
+.opt:hover{background:var(--surface)}
+.opt[aria-selected="true"]{background:var(--accent);color:var(--surface);font-weight:600}
+.opt mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 1px}
+.opt[aria-selected="true"] mark{background:transparent;text-decoration:underline}
+.noresult{font-size:.85rem;color:var(--muted);padding:8px}
+/* date, time and city fields */
+.cal{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)}
+.calhead{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:.88rem;margin-bottom:4px}
+.calnav{border:0;background:none;color:var(--fg);font:inherit;font-size:1.1rem;width:30px;height:28px;border-radius:6px;cursor:pointer}
+.calnav:hover{background:var(--surface)}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.wd{font-size:.68rem;color:var(--muted);text-align:center;padding:2px 0;text-transform:uppercase;letter-spacing:.04em}
+.day{border:0;background:none;color:var(--fg);font:inherit;font-size:.82rem;padding:5px 0;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+.day:hover{background:var(--surface)}
+.day.today{box-shadow:inset 0 0 0 1px var(--line)}
+.day[aria-pressed="true"]{background:var(--accent);color:var(--surface);font-weight:700}
+.datesum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.85rem}
+.cityrow{display:grid;gap:6px}
+.lookup{display:grid;gap:4px}
+.pick{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:.82rem;line-height:1.35;padding:6px 8px;border-radius:6px;cursor:pointer}
+.pick:hover{border-color:var(--accent)}
+.hint.warn{color:var(--warn)}
+/* output side */
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.curname{margin:0;font-size:1.15rem;font-weight:700;text-wrap:balance}
+.curmeta{font-size:.8rem;color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tab{border:1px solid transparent;background:none;color:var(--muted);padding:6px 12px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--fill-fg)}
+.tab .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:5px;vertical-align:middle}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 12px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.btn.danger-fill{background:var(--danger-fill);border-color:var(--danger-fill);color:#ffffff}
+.btn.small{padding:4px 10px;font-size:.85rem}
+.clearbar{display:flex;gap:6px;justify-content:flex-end;margin:0 0 10px}
+.scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.scard{border:1px solid var(--line);border-radius:8px;background:var(--surface);display:flex;flex-direction:column}
+.scardbtn{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;background:none;font:inherit;color:inherit;padding:10px 10px 6px;cursor:pointer;border-radius:8px 8px 0 0}
+.scardbtn:hover{background:var(--accent-soft)}
+.scity{font-weight:700;font-size:1rem}
+.smeta{font-size:.85rem;color:var(--muted)}
+.snext{font-size:.85rem}
+.sedit{font-size:.85rem;font-weight:600;color:var(--link);margin-top:4px}
+.slink{padding:0 10px 8px;font-size:.8rem}
+.fromsite{display:block}
+.fromsite .fsHead{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.fromsite .fsHead .x{margin-left:auto}
+.fromsite p{margin:6px 0 0}
+.fromsite ul{margin:4px 0 0;padding-left:20px}
+.btn.danger{color:var(--warn)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+.lang{display:grid;grid-template-rows:auto 1fr auto;gap:8px;min-width:0}
+.lang-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lang-head h2{margin:0;font-size:.95rem;font-weight:700;display:flex;gap:8px;align-items:baseline}
+.lang-head h2 small{font-family:var(--f-mono);font-size:.72rem;color:var(--muted);font-weight:500;text-transform:uppercase}
+.out{overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-height:180px;line-height:1.55;font-size:.9rem;overflow-x:auto}
+.out p{margin:0 0 .75em}
+.out ul,.out ol{margin:0 0 .75em;padding-left:1.4em}
+.out li{margin:.15em 0}
+.out li>ul,.out li>ol{margin:.15em 0 0}
+.out table{border-collapse:collapse;margin:0 0 .75em;font-size:.88rem}
+.out th,.out td{border:1px solid var(--line);padding:4px 10px;text-align:left;vertical-align:top}
+.out a{color:var(--link)}
+.out > :last-child{margin-bottom:0}
+textarea.manual{min-height:120px}
+.v{background:var(--fill);color:var(--fill-fg);border-radius:4px;padding:0 3px}
+.miss{background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:0 4px;font-family:var(--f-mono);font-size:.82em}
+.status{font-size:.8rem;color:var(--muted);min-height:1.2em}
+.status.warn{color:var(--warn)}
+.status.danger{color:var(--danger);font-weight:600}
+.notice{border:1px solid var(--warn);background:var(--warn-soft);color:var(--fg);border-radius:8px;padding:10px 12px;font-size:.85rem;margin:0}
+details{font-size:.85rem}
+details summary{cursor:pointer;color:var(--muted);font-weight:600}
+code{font-family:var(--f-mono);font-size:.82em;background:var(--accent-soft);color:var(--fill-fg);padding:1px 5px;border-radius:4px}
+.syntax{display:grid;gap:6px;margin-top:8px}
+/* choices */
+.optlist{display:grid;gap:2px;border:1px solid var(--line);border-radius:8px;padding:5px;background:var(--bg)}
+.opt[aria-checked="true"]{background:var(--accent);color:var(--surface);font-weight:600}
+.opt[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
+.opt[aria-disabled="true"]:hover{background:none}
+#presets{max-height:none}
+.bchips{display:flex;flex-wrap:wrap;gap:4px}
+#scanOut{display:grid;gap:16px;font-size:.88rem}
+.scanh{font-size:.95rem;margin:0 0 6px}
+#scanOut ul{margin:0;padding-left:1.3em}
+#scanOut table{border-collapse:collapse;width:100%;font-size:.84rem}
+#scanOut th,#scanOut td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+#scanOut a{color:var(--link)}
+.bchip{font-size:.72rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--bg)}
+/* wide screens: the page stays put, sidebar and results each scroll on their own */
+@media (min-width:861px){
+  html,body{height:100%}
+  body{overflow:hidden}
+  .wrap{height:100%;grid-template-rows:auto minmax(0,1fr);padding-block:16px}
+  .grid{height:100%;min-height:0;align-items:stretch}
+  .grid>.panel{min-height:0;overflow-y:auto;align-content:start;scrollbar-gutter:stable;overscroll-behavior:contain}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MVA-assistent</h1>
+    <div class="savebar">
+      <p id="saveState">MVA template generator</p>
+      <div class="seg themeseg" role="group" aria-label="Kleurthema"><button type="button" data-theme-set="auto" aria-pressed="true">Systeem</button><button type="button" data-theme-set="light" aria-pressed="false">Licht</button><button type="button" data-theme-set="dark" aria-pressed="false">Donker</button></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="panel" aria-label="Keuzes en velden">
+      <div class="clearbar">
+        <button type="button" class="btn small" id="clearAll" title="Alle keuzes en ingevulde velden terug naar het begin, voor een nieuwe sessie">Maak alle velden leeg</button>
+        <button type="button" class="btn small danger" id="clearAllYes" hidden>Ja, alles leegmaken</button>
+        <button type="button" class="btn small" id="clearAllNo" hidden>Annuleren</button>
+      </div>
+      <div class="field">
+        <span class="label" id="abLabel">Post</span>
+        <div class="seg" role="group" aria-labelledby="abLabel">
+          <button type="button" id="optA" aria-pressed="true">Ambassade</button>
+          <button type="button" id="optB" aria-pressed="false">Consulaat-generaal</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label" id="lblPresets">Begin met een sjabloon</span>
+        <div class="tpllist" id="presets" role="listbox" aria-labelledby="lblPresets"></div>
+        <p class="hint">Een sjabloon zet de keuzes hieronder. Je kunt ze daarna nog aanpassen.</p>
+      </div>
+      <div class="field">
+        <span class="label" id="lblStatus">Status</span>
+        <div class="optlist" id="optStatus" role="radiogroup" aria-labelledby="lblStatus"></div>
+        <p class="hint" id="hintStatus"></p>
+      </div>
+      <div class="field">
+        <span class="label" id="lblDocs">Documenten</span>
+        <div class="optlist" id="optDocs" role="radiogroup" aria-labelledby="lblDocs"></div>
+        <p class="hint" id="hintDocs"></p>
+      </div>
+      <div class="field">
+        <span class="label" id="lblMethod">Afspraak maken</span>
+        <div class="optlist" id="optMethod" role="radiogroup" aria-labelledby="lblMethod"></div>
+        <p class="hint" id="hintMethod"></p>
+      </div>
+      <div class="field">
+        <span class="label" id="lblGroup">Doelgroep</span>
+        <div class="optlist" id="optGroup" role="radiogroup" aria-labelledby="lblGroup"></div>
+        <p class="hint" id="hintGroup"></p>
+      </div>
+      <div class="field" id="boxTimes" hidden>
+        <span class="label" id="lblTimes">Boekingsperiode</span>
+        <div id="optTimes" role="group" aria-labelledby="lblTimes"><label class="check"><input type="checkbox" id="noStartTime"> Geen specifieke starttijd</label><label class="check"><input type="checkbox" id="noEndTime"> Geen specifieke eindtijd</label></div>
+        <p class="hint" id="hintTimes"></p>
+      </div>
+      <hr>
+      <div class="fhead">
+        <span class="label">Velden</span>
+      </div>
+      <div id="fields"></div>
+    </section>
+
+    <section class="panel" aria-label="Resultaat">
+      <div class="bar">
+        <div style="display:grid;gap:6px;min-width:0">
+          <h2 class="curname" id="curName"></h2>
+          <div class="bchips" id="curBlocks"></div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" id="tabOut" aria-selected="true">Resultaat</button>
+          <button class="tab" role="tab" id="tabEdit" aria-selected="false">Blokken bewerken</button>
+          <button class="tab" role="tab" id="tabScan" aria-selected="false">Sessies op de website</button>
+        </div>
+      </div>
+      <div class="status" id="status" aria-live="polite"></div>
+
+      <div id="viewOut" style="display:grid;gap:12px"><div class="notice fromsite" id="fromSite" tabindex="-1" hidden></div><p class="notice" id="checks" hidden></p><div class="outs" id="outs"></div></div>
+
+      <div id="viewScan" hidden>
+        <div style="display:grid;gap:12px">
+          <p class="hint">Leest de paspoortpagina's van nederlandwereldwijd.nl via de eigen koppeling (Cloudflare Worker) en toont de MVA-sessies die nu op de website staan, met wat er deze week moet gebeuren. De app leest alleen; er verandert niets op de website. Een scan kan een paar minuten duren.</p>
+          <div class="btns"><button class="btn primary" id="scanBtn">Website scannen</button></div>
+          <div class="status" id="scanStatus"></div>
+          <div id="scanOut"></div>
+        </div>
+      </div>
+
+      <div id="viewEdit" hidden>
+        <div style="display:grid;gap:12px">
+          <p class="notice" role="note"><strong>Let op:</strong> wijzigingen in de sjablonen worden niet opgeslagen. Zie je een fout in de sjablonen of wil je iets aanpassen? Neem dan contact op met de product owner.</p>
+          <div class="field">
+            <label class="label" for="blockSel">Blok</label>
+            <select id="blockSel"></select>
+            <p class="hint" id="blockUse"></p>
+          </div>
+          <div class="field">
+            <span class="label">Tekst</span>
+            <div class="tabs" role="tablist" id="verTabs"></div>
+            <div class="tabs" role="tablist" id="langTabs"></div>
+            <textarea id="blockBody" spellcheck="false" aria-label="Bloktekst" style="min-height:260px"></textarea>
+            <p class="hint" id="blockHint"></p>
+            <div class="btns">
+              <button class="btn" id="blockRestore">Dit blok herstellen</button>
+            </div>
+          </div>
+          <details>
+            <summary>Opmaak en velden</summary>
+            <div class="syntax">
+              <span>Elke naam tussen haken wordt een veld, bijvoorbeeld <code>[post-stad]</code>. Dezelfde naam in een ander blok of een andere taal gebruikt hetzelfde veld.</span>
+              <span>De veldnaam bepaalt het type. Een naam met <code>datum</code> krijgt een kalender en wordt per taal uitgeschreven ("17 en 18 november 2026"). Een naam met <code>tijd</code> krijgt een tijdkiezer ("9.00 uur", "9 h"). Een naam met <code>stad</code> gebruikt de stedenlijst.</span>
+              <span><code>**vet**</code> maakt tekst vet. Een regel die begint met <code>- </code> is een opsommingsteken; 4 spaties ervoor maakt een subniveau. <code>1. </code> begint een genummerde lijst.</span>
+              <span>Een <code>\</code> aan het eind van een regel geeft een regelafbreking binnen de alinea. Een lege regel begint een nieuwe alinea.</span>
+              <span><code>[tekst](adres)</code> maakt een link in de HTML. Het adres mag ook een veld zijn, bijvoorbeeld <code>[tekst]([link afsprakensysteem])</code>. Alleen adressen met https, http of mailto worden een link. Ingevulde e-mailadressen worden in de HTML vanzelf een mailto-link.</span>
+            </div>
+          </details>
+          <details>
+            <summary>Stedenlijst</summary>
+            <div style="display:grid;gap:8px;margin-top:8px">
+              <p class="hint">Eén stad per regel: Nederlands | Engels | Spaans | Frans, en voor een post eventueel | ambassade of | consulaat-generaal. Typ je een stad in een [stad]-veld in een van deze talen, dan worden alle vier ingevuld. Wijzigingen blijven staan tot je de app sluit.</p>
+              <textarea id="cityText" style="min-height:180px" spellcheck="false" aria-label="Stedenlijst"></textarea>
+              <div class="btns">
+                <button class="btn" id="citySave">Stedenlijst toepassen</button>
+                <button class="btn danger" id="cityReset">Ingebouwde steden herstellen</button>
+              </div>
+            </div>
+          </details>
+          <details>
+            <summary>Back-up, herstellen en ingebouwde blokken</summary>
+            <div style="display:grid;gap:8px;margin-top:8px">
+              <p class="hint">Kopieer een back-up om je aanpassingen tijdens je sessie veilig te stellen; plak er hier een om te herstellen.</p>
+              <textarea id="backup" style="min-height:110px" spellcheck="false" placeholder="Plak hier een back-up" aria-label="Back-up"></textarea>
+              <div class="btns">
+                <button class="btn" id="exportBtn">Back-up kopiëren</button>
+                <button class="btn" id="importBtn">Herstellen uit geplakte back-up</button>
+              </div>
+              <p class="hint">Herstellen van de ingebouwde blokken vervangt alle blokteksten door de versies die bij deze app horen. Veldwaarden en de stedenlijst blijven behouden.</p>
+              <div class="btns">
+                <button class="btn danger" id="resetBtn">Alle ingebouwde blokken herstellen</button>
+                <button class="btn danger" id="resetConfirm" hidden>Herstellen bevestigen</button>
+              </div>
+            </div>
+          </details>
+          <details>
+            <summary>Voor de product owner: nieuw masterbestand exporteren</summary>
+            <div style="display:grid;gap:8px;margin-top:8px">
+              <p class="hint">Downloadt een kopie van deze app met de huidige blokteksten en stedenlijst ingebouwd als nieuwe standaard. Veldwaarden en keuzes worden niet meegenomen. Upload het bestand naar het gedeelde document om de master te vervangen.</p>
+              <div class="btns"><button class="btn primary" id="exportMaster">Exporteren als nieuw masterbestand</button></div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<datalist id="citylist"></datalist>
+<script>
+(function(){
+const PRISTINE=document.documentElement.cloneNode(true);
+const LANGS=[{k:"nl",n:"Nederlands"},{k:"en",n:"Engels"},{k:"es",n:"Spaans"},{k:"fr",n:"Frans"}];
+const VERS=[{k:"A",n:"Ambassade"},{k:"B",n:"Consulaat-generaal"}];
+const BUILTIN_BLOCKS=/*BLOCKS*/[{"id": "letop_vanaf", "group": "Let op", "name": "Let op – nog niet open, vanaf datum", "v": {"A": {"nl": "Let op: U kunt nog geen afspraak maken.\\\nDit kan vanaf [startdatum afspraken].", "en": "Please note: It is not yet possible to make an appointment.\\\nYou can make an appointment as of [startdatum afspraken].", "es": "Fíjese bien: Todavía no se puede pedir cita.\\\nPuede hacerlo desde el [startdatum afspraken].", "fr": "Attention : Il n'est actuellement pas possible de prendre rendez-vous.\\\nDes créneaux seront disponibles à partir du [startdatum afspraken]."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "letop_tussen", "group": "Let op", "name": "Let op – nog niet open, periode", "v": {"A": {"nl": "Let op: U kunt nog geen afspraak maken.\\\nDit kan van [startdatum afspraken] tot en met [einddatum afspraken].", "en": "Please note: It is not yet possible to make an appointment.\\\nYou can make an appointment from [startdatum afspraken] up to and including [einddatum afspraken].", "es": "Fíjese bien: Todavía no se puede pedir cita.\\\nPuede hacerlo desde el [startdatum afspraken] hasta el [einddatum afspraken].", "fr": "Attention : Il n'est actuellement pas possible de prendre rendez-vous.\\\nDes créneaux seront disponibles du [startdatum afspraken] au [einddatum afspraken] inclus."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "letop_onbekend", "group": "Let op", "name": "Let op – nog niet open, datum onbekend", "v": {"A": {"nl": "Let op: U kunt nog geen afspraak maken. E-mail ontvangen zodra u een afspraak kunt maken? Meld u aan voor de [Informatieservice](https://informatieservice.nederlandwereldwijd.nl/) en selecteer 'Ja, ik ontvang graag extra informatie'.", "en": "Please note: It is not yet possible to make an appointment. Do you want to receive an email as soon as you can make an appointment? Register with the [Information Service](https://informatieservice.nederlandwereldwijd.nl/) and tick the box next to 'Yes, I'd like to receive extra information'.", "es": "Fíjese bien: Todavía no puede pedir cita. ¿Desea recibir un correo electrónico en cuanto pueda pedir cita? Comuníquelo al [Servicio de Información](https://informatieservice.nederlandwereldwijd.nl/) y elija “Sí, me gustaría recibir información adicional”.", "fr": "Attention : Il n’est actuellement pas possible de prendre rendez-vous. Vous voulez recevoir un mail dès qu’il sera possible de prendre rendez-vous ? Inscrivez-vous à la [lettre d’information](https://informatieservice.nederlandwereldwijd.nl/) et sélectionnez « Oui, je veux recevoir des informations complémentaires »."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "letop_vol", "group": "Let op", "name": "Let op – volgeboekt", "v": {"A": {"nl": "[stad MVA-sessie] is volgeboekt.\\\nU kunt geen afspraak meer maken.", "en": "All the time slots in [stad MVA-sessie] have been booked.\\\nIt is not possible to make an appointment.", "es": "Ya no quedan citas disponibles en [stad MVA-sessie].\\\nYa no puede pedir cita previa.", "fr": "Aucune date n'est disponible à [stad MVA-sessie].\\\nIl n'est plus possible de prendre rendez-vous."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "letop_spanje", "group": "Let op", "name": "Let op – alleen doelgroep (Spanje)", "v": {"A": {"nl": "Niet iedereen kan een afspraak maken. U moet voldoen aan een aantal voorwaarden.", "en": "You can only make an appointment if you meet certain conditions.", "es": "Las citas no están abiertas a todo el mundo. Debe usted cumplir varios requisitos.", "fr": "Tout le monde ne peut pas prendre rendez-vous. Vous devez répondre à un certain nombre de conditions."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "intro", "group": "Intro", "name": "Intro", "v": {"A": {"nl": "De Nederlandse ambassade in [post-stad] komt naar [stad MVA-sessie]. U kunt hier tijdelijk een Nederlands paspoort of ID-kaart aanvragen.", "en": "The Dutch Embassy in [post-stad] will be setting up a pop-up desk in [stad MVA-sessie] where you can apply for a Dutch passport or ID card.", "es": "La embajada de los Países Bajos en [post-stad] va a visitar [stad MVA-sessie]. Aquí podrá solicitar temporalmente un pasaporte o una tarjeta de identidad neerlandeses.", "fr": "L’ambassade des Pays-Bas à [post-stad] organisera une permanence consulaire temporaire à [stad MVA-sessie]. Vous pourrez y faire une demande de carte d'identité ou de passeport néerlandais."}, "B": {"nl": "Het Nederlandse consulaat-generaal in [post-stad] komt naar [stad MVA-sessie]. U kunt hier tijdelijk een Nederlands paspoort of ID-kaart aanvragen.", "en": "The Dutch Consulate-General in [post-stad] will be setting up a pop-up desk in [stad MVA-sessie] where you can apply for a Dutch passport or ID card.", "es": "El consulado general de los Países Bajos en [post-stad] va a visitar [stad MVA-sessie]. Aquí podrá solicitar temporalmente un pasaporte o una tarjeta de identidad neerlandeses.", "fr": "Le consulat général des Pays-Bas à [post-stad] organisera une permanence consulaire temporaire à [stad MVA-sessie]. Vous pourrez y faire une demande de carte d'identité ou de passeport néerlandais."}}}, {"id": "intro_p", "group": "Intro", "name": "Intro – alleen paspoort", "v": {"A": {"nl": "De Nederlandse ambassade in [post-stad] komt naar [stad MVA-sessie]. U kunt hier tijdelijk een Nederlands paspoort aanvragen. Let op: U kunt hier geen ID-kaart aanvragen.", "en": "The Dutch Embassy in [post-stad] will be setting up a pop-up desk in [stad MVA-sessie] where you can apply for a Dutch passport. Please note: You cannot apply for an ID card here.", "es": "La embajada de los Países Bajos en [post-stad] va a visitar [stad MVA-sessie]. Aquí podrá solicitar temporalmente un pasaporte neerlandés. Fíjese bien: Aquí no puede solicitar una tarjeta de identidad.", "fr": "L’ambassade des Pays-Bas à [post-stad] organisera une permanence consulaire temporaire à [stad MVA-sessie]. Vous pourrez y faire une demande de passeport néerlandais. Attention : Vous ne pouvez pas demander de carte d'identité auprès de ce guichet temporaire."}, "B": {"nl": "Het Nederlandse consulaat-generaal in [post-stad] komt naar [stad MVA-sessie]. U kunt hier tijdelijk een Nederlands paspoort aanvragen. Let op: U kunt hier geen ID-kaart aanvragen.", "en": "The Dutch Consulate-General in [post-stad] will be setting up a pop-up desk in [stad MVA-sessie] where you can apply for a Dutch passport. Please note: You cannot apply for an ID card here.", "es": "El consulado general de los Países Bajos en [post-stad] va a visitar [stad MVA-sessie]. Aquí podrá solicitar temporalmente un pasaporte neerlandés. Fíjese bien: Aquí no puede solicitar una tarjeta de identidad.", "fr": "Le consulat général des Pays-Bas à [post-stad] organisera une permanence consulaire temporaire à [stad MVA-sessie]. Vous pourrez y faire une demande de passeport néerlandais. Attention : Vous ne pouvez pas demander de carte d'identité auprès de ce guichet temporaire."}}}, {"id": "wanneer", "group": "Wanneer", "name": "Wanneer", "v": {"A": {"nl": "**Wanneer?**\n\n[datum]", "en": "**When**\n\n[datum]", "es": "**Cuándo**\n\n[datum]", "fr": "**Quand ?**\n\n[datum]"}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "voorwie_voorrang", "group": "Voor wie", "name": "Voor wie – voorrang", "v": {"A": {"nl": "**Voor wie?**\n\nU krijgt voorrang bij het maken van een afspraak als:\n\n- De aanvraag voor uw minderjarige kind is\n- U ouder bent dan 65 jaar\n- U door ziekte of beperkte mobiliteit niet kunt reizen\n- U samen met uw gezinsleden een aanvraag doet\n\nGeldt dit niet voor u? Ook dan kunt u zich aanmelden.", "en": "**Who for?**\n\nYou will have priority in making an appointment if:\n\n- the application is for your child under 18\n- you are older than 65\n- you are unable to travel due to illness or mobility issues\n- you and other family members are applying at the same time.\n\nIf none of this applies to you, you can still request an appointment.", "es": "**Para quién**\n\nTendrá prioridad para concertar una cita si:\n\n- La solicitud es para su hijo/a menor de edad\n- Es usted mayor de 65 años\n- No puede viajar por enfermedad o movilidad limitada\n- Realiza la solicitud conjuntamente con los miembros de su unidad familiar\n\nSi este no es su caso, también puede usted registrarse.", "fr": "**Pour qui ?**\n\nVotre demande de rendez-vous sera prioritaire si :\n\n- Elle concerne un enfant mineur.\n- Vous êtes âgé(e) de plus de 65 ans.\n- Vous êtes dans l'incapacité de voyager en raison d'une maladie ou d'une situation de mobilité réduite.\n- Vous faites une demande pour vous-même et les membres de votre famille.\n\nVous pouvez faire une demande de rendez-vous y compris si vous ne remplissez pas ces conditions."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "voorwie_spanje", "group": "Voor wie", "name": "Voor wie – alleen doelgroep (Spanje)", "v": {"A": {"nl": "**Voor wie?**\n\nU kunt alleen een paspoort of ID-kaart aanvragen bij de tijdelijke locatie in [stad MVA-sessie] als:\n\nU het aanvraagt voor uzelf:\n\n- Uw paspoort of ID-kaart verloopt binnen 4 maanden, en\n    - Een van de volgende situaties geldt voor u:\n        - U bent slecht ter been\n        - U bent 70 jaar of ouder\n\nU het aanvraagt voor uw kind:\n\n- Uw kind is 4 jaar of jonger", "en": "**Who for?**\n\nYou can only apply for a passport or ID card at the pop-up desk in [stad MVA-sessie] if:\n\nthe application is for yourself:\n\n- your passport or ID card expires in less than 4 months, and\n    - one of the following applies to you:\n        - you have mobility issues\n        - you are aged 70 or over.\n\nthe application is for your child:\n\n- Your child is under 5.", "es": "**Para quién**\n\nUsted solo puede solicitar un pasaporte o tarjeta de identidad en la ubicación temporal en [stad MVA-sessie]:\n\nSi solicita el documento para usted:\n\n- Si su pasaporte o tarjeta de identidad caducan en el plazo de 4 meses, y\n    - Si se le aplica una de las siguientes situaciones:\n        - Tiene problemas para caminar\n        - Tiene al menos 70 años\n\nSi solicita el documento para su hijo/a:\n\n- Si su hijo/a tiene 4 años o menos", "fr": "**Pour qui ?**\n\nVous pouvez demander un passeport ou une carte d'identité auprès du guichet temporaire à [stad MVA-sessie] uniquement si :\n\nDans le cas d'une demande pour vous-même :\n\n- Votre passeport ou carte d’identité expire dans un délai de 4 mois, et\n    - vous êtes dans l’une des situations suivantes :\n        - vous souffrez de problèmes de mobilité ;\n        - vous êtes âgé(e) de 70 ans ou plus.\n\nDans le cas d'une demande pour un enfant :\n\n- L'enfant a 4 ans ou moins."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "goed", "group": "Goed om te weten", "name": "Goed om te weten", "v": {"A": {"nl": "Goed om te weten:\n\n- U weet vooraf niet zeker of er plek voor u is. Ook als u aan de voorwaarden voldoet.\n- Kijk daarom ook naar andere mogelijkheden, zoals de ambassade in [post-stad]. Zeker als u een paspoort of ID-kaart nodig heeft.", "en": "Useful to know:\n\n- We cannot guarantee that you will get an appointment, even if you meet the conditions.\n- See if you can make an appointment at another location, such as the Dutch embassy in [post-stad], especially if you need a Dutch passport or ID card.", "es": "Le puede interesar:\n\n- Usted no sabe de antemano con seguridad si va a poder conseguir una cita. Incluso aunque cumpla las condiciones.\n- Por ello, busque también otras posibilidades, como la embajada en [post-stad]. Sobre todo, si necesita un pasaporte o tarjeta de identidad.", "fr": "À savoir :\n\n- Aucun rendez-vous ne peut être garanti à l'avance, même si vous remplissez les conditions requises.\n- Renseignez-vous auprès d'autres instances de demande, par exemple l’ambassade des Pays-Bas à [post-stad], surtout si vous avez besoin d’un passeport ou d'une carte d'identité."}, "B": {"nl": "Goed om te weten:\n\n- U weet vooraf niet zeker of er plek voor u is. Ook als u aan de voorwaarden voldoet.\n- Kijk daarom ook naar andere mogelijkheden, zoals het consulaat-generaal in [post-stad]. Zeker als u een paspoort of ID-kaart nodig heeft.", "en": "Useful to know:\n\n- We cannot guarantee that you will get an appointment, even if you meet the conditions.\n- See if you can make an appointment at another location, such as the Dutch consulate-general in [post-stad], especially if you need a Dutch passport or ID card.", "es": "Le puede interesar:\n\n- Usted no sabe de antemano con seguridad si va a poder conseguir una cita. Incluso aunque cumpla las condiciones.\n- Por ello, busque también otras posibilidades, como el consulado general en [post-stad]. Sobre todo, si necesita un pasaporte o tarjeta de identidad.", "fr": "À savoir :\n\n- Aucun rendez-vous ne peut être garanti à l'avance, même si vous remplissez les conditions requises.\n- Renseignez-vous auprès d'autres instances de demande, par exemple le consulat général des Pays-Bas à [post-stad], surtout si vous avez besoin d’un passeport ou d'une carte d'identité."}}}, {"id": "goed_p", "group": "Goed om te weten", "name": "Goed om te weten – alleen paspoort", "v": {"A": {"nl": "Goed om te weten:\n\n- U weet vooraf niet zeker of er plek voor u is. Ook als u aan de voorwaarden voldoet.\n- Kijk daarom ook naar andere mogelijkheden, zoals de ambassade in [post-stad]. Zeker als u een paspoort nodig heeft.", "en": "Useful to know:\n\n- We cannot guarantee that you will get an appointment, even if you meet the conditions.\n- See if you can make an appointment at another location, such as the Dutch embassy in [post-stad], especially if you need a Dutch passport.", "es": "Le puede interesar:\n\n- Usted no sabe de antemano con seguridad si va a poder conseguir una cita. Incluso aunque cumpla las condiciones.\n- Por ello, busque también otras posibilidades, como la embajada en [post-stad]. Sobre todo, si necesita un pasaporte.", "fr": "À savoir :\n\n- Aucun rendez-vous ne peut être garanti à l'avance, même si vous remplissez les conditions requises.\n- Renseignez-vous auprès d'autres instances de demande, par exemple l’ambassade des Pays-Bas à [post-stad], surtout si vous avez besoin d’un passeport."}, "B": {"nl": "Goed om te weten:\n\n- U weet vooraf niet zeker of er plek voor u is. Ook als u aan de voorwaarden voldoet.\n- Kijk daarom ook naar andere mogelijkheden, zoals het consulaat-generaal in [post-stad]. Zeker als u een paspoort nodig heeft.", "en": "Useful to know:\n\n- We cannot guarantee that you will get an appointment, even if you meet the conditions.\n- See if you can make an appointment at another location, such as the Dutch consulate-general in [post-stad], especially if you need a Dutch passport.", "es": "Le puede interesar:\n\n- Usted no sabe de antemano con seguridad si va a poder conseguir una cita. Incluso aunque cumpla las condiciones.\n- Por ello, busque también otras posibilidades, como el consulado general en [post-stad]. Sobre todo, si necesita un pasaporte.", "fr": "À savoir :\n\n- Aucun rendez-vous ne peut être garanti à l'avance, même si vous remplissez les conditions requises.\n- Renseignez-vous auprès d'autres instances de demande, par exemple le consulat général des Pays-Bas à [post-stad], surtout si vous avez besoin d’un passeport."}}}, {"id": "afspraak_email", "group": "Afspraak maken", "name": "Afspraak maken – via e-mail", "v": {"A": {"nl": "**Afspraak maken**\n\n- Stuur een e-mail naar: [e-mailadres post]\n- Gebruik als onderwerp voor uw e-mail: 'Pop-up [stad MVA-sessie]'.\n- Vermeld in uw e-mail de volledige namen en contactgegevens van de personen voor wie u een afspraak wilt maken.\n- Na het maken van uw afspraak krijgt u van de ambassade meer informatie over uw afspraak en de exacte locatie.", "en": "**Make an appointment**\n\n- Send an email to [e-mailadres post].\n- In the subject line of your email, write: 'Pop-up [stad MVA-sessie]'.\n- In your email, provide the full name and contact details of each person you want to make an appointment for.\n- After making the appointment, the embassy will give you more information about your appointment, including the address.", "es": "**Pedir cita**\n\n- Envíe un correo electrónico a: [e-mailadres post]\n- Indique como asunto de su correo electrónico: “Pop-up [stad MVA-sessie]”.\n- Mencione en su correo electrónico los nombres completos y los datos de contacto de las personas para las cuales desea pedir cita.\n- Cuando concierte su cita, recibirá más información de la embajada sobre su cita y la ubicación exacta.", "fr": "**Prendre rendez-vous**\n\n- Envoyez un mail à : [e-mailadres post]\n- Indiquez comme objet de votre mail : Guichet temporaire [stad MVA-sessie].\n- Précisez dans votre mail les coordonnées complètes, notamment le(s) prénom(s) et le nom de famille, des personnes pour lesquelles vous prenez rendez-vous.\n- L’ambassade vous enverra alors les modalités et le lieu exact du rendez-vous."}, "B": {"nl": "**Afspraak maken**\n\n- Stuur een e-mail naar: [e-mailadres post]\n- Gebruik als onderwerp voor uw e-mail: 'Pop-up [stad MVA-sessie]'.\n- Vermeld in uw e-mail de volledige namen en contactgegevens van de personen voor wie u een afspraak wilt maken.\n- Na het maken van uw afspraak krijgt u van het consulaat-generaal meer informatie over uw afspraak en de exacte locatie.", "en": "**Make an appointment**\n\n- Send an email to [e-mailadres post].\n- In the subject line of your email, write: 'Pop-up [stad MVA-sessie]'.\n- In your email, provide the full name and contact details of each person you want to make an appointment for.\n- After making the appointment, the consulate-general will give you more information about your appointment, including the address.", "es": "**Pedir cita**\n\n- Envíe un correo electrónico a: [e-mailadres post]\n- Indique como asunto de su correo electrónico: “Pop-up [stad MVA-sessie]”.\n- Mencione en su correo electrónico los nombres completos y los datos de contacto de las personas para las cuales desea pedir cita.\n- Cuando concierte su cita, recibirá más información del consulado general sobre su cita y la ubicación exacta.", "fr": "**Prendre rendez-vous**\n\n- Envoyez un mail à : [e-mailadres post]\n- Indiquez comme objet de votre mail : Guichet temporaire [stad MVA-sessie].\n- Précisez dans votre mail les coordonnées complètes, notamment le(s) prénom(s) et le nom de famille, des personnes pour lesquelles vous prenez rendez-vous.\n- Le consulat général vous enverra alors les modalités et le lieu exact du rendez-vous."}}}, {"id": "afspraak_systeem", "group": "Afspraak maken", "name": "Afspraak maken – via afsprakensysteem", "v": {"A": {"nl": "**Afspraak maken**\n\n- [Maak online een afspraak bij de ambassade in [post-stad]]([link afsprakensysteem])\n- Kies bij het maken van uw afspraak voor Paspoort – ID-kaart in [stad MVA-sessie]\n- Na het maken van uw afspraak krijgt u van de ambassade meer informatie over uw afspraak en de exacte locatie.", "en": "**Make an appointment**\n\n- [Make an appointment online with the embassy in [post-stad]]([link afsprakensysteem]).\n- Indicate that you want to make an appointment for a passport/ID card application in [stad MVA-sessie].\n- After making the appointment, the embassy will give you more information about your appointment, including the address.", "es": "**Pedir cita**\n\n- [Pida cita online en la embajada en [post-stad]]([link afsprakensysteem]).\n- Al pedir la cita, elija Pasaporte - Tarjeta de identidad en [stad MVA-sessie].\n- Cuando concierte su cita, recibirá más información de la embajada sobre su cita y la ubicación exacta.", "fr": "**Prendre rendez-vous**\n\n- [Prenez rendez-vous en ligne auprès de l’ambassade à [post-stad]]([link afsprakensysteem]).\n- Sélectionnez Passeport - carte d'identité à [stad MVA-sessie].\n- L’ambassade vous enverra alors les modalités et le lieu exact du rendez-vous."}, "B": {"nl": "**Afspraak maken**\n\n- [Maak online een afspraak bij het consulaat-generaal in [post-stad]]([link afsprakensysteem])\n- Kies bij het maken van uw afspraak voor Paspoort – ID-kaart in [stad MVA-sessie]\n- Na het maken van uw afspraak krijgt u van het consulaat-generaal meer informatie over uw afspraak en de exacte locatie.", "en": "**Make an appointment**\n\n- [Make an appointment online with the consulate-general in [post-stad]]([link afsprakensysteem]).\n- Indicate that you want to make an appointment for a passport/ID card application in [stad MVA-sessie].\n- After making the appointment, the consulate-general will give you more information about your appointment, including the address.", "es": "**Pedir cita**\n\n- [Pida cita online en el consulado general en [post-stad]]([link afsprakensysteem]).\n- Al pedir la cita, elija Pasaporte - Tarjeta de identidad en [stad MVA-sessie].\n- Cuando concierte su cita, recibirá más información del consulado general sobre su cita y la ubicación exacta.", "fr": "**Prendre rendez-vous**\n\n- [Prenez rendez-vous en ligne auprès du consulat général à [post-stad]]([link afsprakensysteem]).\n- Sélectionnez Passeport - carte d'identité à [stad MVA-sessie].\n- Le consulat général vous enverra alors les modalités et le lieu exact du rendez-vous."}}}, {"id": "afspraak_checklist", "group": "Afspraak maken", "name": "Afspraak aanvragen – met checklist", "v": {"A": {"nl": "**Afspraak aanvragen**\n\n- Maak eerst een persoonlijke checklist bij stap 1. Op deze checklist staat welke documenten u nodig heeft voor uw aanvraag. Vraagt u voor meerdere personen een paspoort aan? Maak dan voor iedere aanvrager een aparte checklist.\n- Vul het aanvraagformulier in. Gebruik precies dezelfde persoonsgegevens als in uw huidige Nederlandse paspoort of geboorteakte.\n- Stuur uw afspraakverzoek samen met alle documenten van uw persoonlijke checklist naar [e-mailadres post]. Voeg de documenten toe in maximaal 2 pdf-bestanden.\n- Motiveer in uw e-mail waarom u uw paspoort wilt aanvragen in [stad MVA-sessie].\n- De ambassade controleert uw aanvraag. Is uw aanvraag compleet? Dan ontvangt u een bevestiging en verdere instructies voor uw afspraak.", "en": "**Requesting an appointment**\n\n- Step 1 is to create your personal checklist. This will tell you which documents you need for your application. If you are applying for multiple passports, create a checklist for each applicant.\n- Fill in the application form. Make sure your personal details are exactly as they are recorded in your current Dutch passport or on your birth certificate.\n- Send your appointment request, together with scans of all the documents indicated in your personal checklist to [e-mailadres post]. Attach no more than 2 PDF files, containing scans of the documents.\n- In your email, briefly explain why you want to apply for your passport in [stad MVA-sessie].\n- The embassy will check your application. Once we have established your application is complete, you will receive a confirmation email and instructions for your appointment.", "es": "**Pedir cita**\n\n- Prepare primero su lista personal de control en el paso 1. En dicha lista de control puede leer qué documentos necesita para su solicitud. ¿Solicita un pasaporte para varias personas? Prepare una lista de control aparte para cada solicitante.\n- Rellene el formulario de solicitud. Utilice exactamente los mismos datos personales de su actual pasaporte neerlandés o certificado de nacimiento.\n- Envíe su petición de cita conjuntamente con todos los documentos de su lista personal de control a [e-mailadres post]. Adjunte los documentos en un máximo de 2 ficheros en formato pdf.\n- Indique los motivos por los que desea solicitar su pasaporte en [stad MVA-sessie].\n- La embajada controla su solicitud. ¿Está completa su solicitud? Entonces recibirá una confirmación y el resto de las instrucciones para su cita.", "fr": "**Demande de rendez-vous**\n\n- Commencez par générer votre liste de contrôle personnelle à l’étape 1. Cette liste indique les documents requis pour votre demande. Si vous demandez un passeport pour plusieurs personnes, générez une liste de contrôle pour chacune d'entre elles.\n- Remplissez le formulaire de demande. Saisissez exactement les mêmes données que celles figurant sur votre acte de naissance ou passeport néerlandais en cours de validité.\n- Envoyez votre demande de rendez-vous accompagnée de tous les documents figurant sur votre liste de contrôle à [e-mailadres post]. Rassemblez tous vos documents en 2 fichiers PDF maximum.\n- Indiquez la raison pour laquelle vous souhaitez faire votre demande de passeport à [stad MVA-sessie].\n- L’ambassade contrôle votre demande. Si votre dossier est complet, vous recevez une confirmation et les instructions pour votre rendez-vous."}, "B": {"nl": "**Afspraak aanvragen**\n\n- Maak eerst een persoonlijke checklist bij stap 1. Op deze checklist staat welke documenten u nodig heeft voor uw aanvraag. Vraagt u voor meerdere personen een paspoort aan? Maak dan voor iedere aanvrager een aparte checklist.\n- Vul het aanvraagformulier in. Gebruik precies dezelfde persoonsgegevens als in uw huidige Nederlandse paspoort of geboorteakte.\n- Stuur uw afspraakverzoek samen met alle documenten van uw persoonlijke checklist naar [e-mailadres post]. Voeg de documenten toe in maximaal 2 pdf-bestanden.\n- Motiveer in uw e-mail waarom u uw paspoort wilt aanvragen in [stad MVA-sessie].\n- Het consulaat-generaal controleert uw aanvraag. Is uw aanvraag compleet? Dan ontvangt u een bevestiging en verdere instructies voor uw afspraak.", "en": "**Requesting an appointment**\n\n- Step 1 is to create your personal checklist. This will tell you which documents you need for your application. If you are applying for multiple passports, create a checklist for each applicant.\n- Fill in the application form. Make sure your personal details are exactly as they are recorded in your current Dutch passport or on your birth certificate.\n- Send your appointment request, together with scans of all the documents indicated in your personal checklist to [e-mailadres post]. Attach no more than 2 PDF files, containing scans of the documents.\n- In your email, briefly explain why you want to apply for your passport in [stad MVA-sessie].\n- The consulate-general will check your application. Once we have established your application is complete, you will receive a confirmation email and instructions for your appointment.", "es": "**Pedir cita**\n\n- Prepare primero su lista personal de control en el paso 1. En dicha lista de control puede leer qué documentos necesita para su solicitud. ¿Solicita un pasaporte para varias personas? Prepare una lista de control aparte para cada solicitante.\n- Rellene el formulario de solicitud. Utilice exactamente los mismos datos personales de su actual pasaporte neerlandés o certificado de nacimiento.\n- Envíe su petición de cita conjuntamente con todos los documentos de su lista personal de control a [e-mailadres post]. Adjunte los documentos en un máximo de 2 ficheros en formato pdf.\n- Indique los motivos por los que desea solicitar su pasaporte en [stad MVA-sessie].\n- El consulado general controla su solicitud. ¿Está completa su solicitud? Entonces recibirá una confirmación y el resto de las instrucciones para su cita.", "fr": "**Demande de rendez-vous**\n\n- Commencez par générer votre liste de contrôle personnelle à l’étape 1. Cette liste indique les documents requis pour votre demande. Si vous demandez un passeport pour plusieurs personnes, générez une liste de contrôle pour chacune d'entre elles.\n- Remplissez le formulaire de demande. Saisissez exactement les mêmes données que celles figurant sur votre acte de naissance ou passeport néerlandais en cours de validité.\n- Envoyez votre demande de rendez-vous accompagnée de tous les documents figurant sur votre liste de contrôle à [e-mailadres post]. Rassemblez tous vos documents en 2 fichiers PDF maximum.\n- Indiquez la raison pour laquelle vous souhaitez faire votre demande de passeport à [stad MVA-sessie].\n- Le consulat général contrôle votre demande. Si votre dossier est complet, vous recevez une confirmation et les instructions pour votre rendez-vous."}}}, {"id": "afspraak_checklist_id", "group": "Afspraak maken", "name": "Afspraak aanvragen – met checklist (paspoort en ID-kaart)", "v": {"A": {"nl": "**Afspraak aanvragen**\n\n- Maak eerst een persoonlijke checklist bij stap 1. Op deze checklist staat welke documenten u nodig heeft voor uw aanvraag. Vraagt u voor meerdere personen een paspoort of ID-kaart aan? Maak dan voor iedere aanvrager een aparte checklist.\n- Vul het aanvraagformulier in. Gebruik precies dezelfde persoonsgegevens als in uw huidige Nederlandse paspoort, ID-kaart of geboorteakte.\n- Stuur uw afspraakverzoek samen met alle documenten van uw persoonlijke checklist naar [e-mailadres post]. Voeg de documenten toe in maximaal 2 pdf-bestanden.\n- Motiveer in uw e-mail waarom u uw paspoort of ID-kaart wilt aanvragen in [stad MVA-sessie].\n- De ambassade controleert uw aanvraag. Is uw aanvraag compleet? Dan ontvangt u een bevestiging en verdere instructies voor uw afspraak.", "en": "**Requesting an appointment**\n\n- Step 1 is to create your personal checklist. This will tell you which documents you need for your application. Are you applying for a passport or ID card for several people? If so, please create a separate checklist for each applicant.\n- Fill in the application form. Please use exactly the same personal details as those on your current Dutch passport, ID card or birth certificate.\n- Send your appointment request, together with scans of all the documents indicated in your personal checklist to [e-mailadres post]. Attach no more than 2 PDF files, containing scans of the documents.\n- In your email, please explain why you wish to apply for your passport or ID card in [stad MVA-sessie].\n- The embassy will check your application. Once we have established your application is complete, you will receive a confirmation email and instructions for your appointment.", "es": "**Pedir cita**\n\n- Prepare primero su lista personal de control en el paso 1. En dicha lista de control puede leer qué documentos necesita para su solicitud. ¿Solicita un pasaporte o tarjeta de identidad para varias personas? Prepare una lista de control aparte para cada solicitante.\n- Rellene el formulario de solicitud. Utilice exactamente los mismos datos personales de su actual pasaporte neerlandés, tarjeta de identidad o certificado de nacimiento.\n- Envíe su petición de cita conjuntamente con todos los documentos de su lista personal de control a [e-mailadres post]. Adjunte los documentos en un máximo de 2 ficheros en formato pdf.\n- Indique los motivos por los que desea solicitar su pasaporte o tarjeta de identidad en [stad MVA-sessie].\n- La embajada controla su solicitud. ¿Está completa su solicitud? Entonces recibirá una confirmación y el resto de las instrucciones para su cita.", "fr": "**Demande de rendez-vous**\n\n- Commencez par générer votre liste de contrôle personnelle à l’étape 1. Cette liste indique les documents requis pour votre demande. Vous faites une demande de passeport ou de carte d’identité pour plusieurs personnes ? Dans ce cas, établissez une liste de contrôle distincte pour chaque demandeur.\n- Remplissez le formulaire de demande. Indiquez exactement les mêmes données personnelles que celles figurant sur votre passeport néerlandais, votre carte d’identité ou votre acte de naissance actuels.\n- Envoyez votre demande de rendez-vous accompagnée de tous les documents figurant sur votre liste de contrôle à [e-mailadres post]. Rassemblez tous vos documents en 2 fichiers PDF maximum.\n- Dans votre e-mail, expliquez pourquoi vous souhaitez demander un passeport ou une carte d’identité à [stad MVA-sessie].\n- L’ambassade contrôle votre demande. Si votre dossier est complet, vous recevez une confirmation et les instructions pour votre rendez-vous."}, "B": {"nl": "**Afspraak aanvragen**\n\n- Maak eerst een persoonlijke checklist bij stap 1. Op deze checklist staat welke documenten u nodig heeft voor uw aanvraag. Vraagt u voor meerdere personen een paspoort of ID-kaart aan? Maak dan voor iedere aanvrager een aparte checklist.\n- Vul het aanvraagformulier in. Gebruik precies dezelfde persoonsgegevens als in uw huidige Nederlandse paspoort, ID-kaart of geboorteakte.\n- Stuur uw afspraakverzoek samen met alle documenten van uw persoonlijke checklist naar [e-mailadres post]. Voeg de documenten toe in maximaal 2 pdf-bestanden.\n- Motiveer in uw e-mail waarom u uw paspoort of ID-kaart wilt aanvragen in [stad MVA-sessie].\n- Het consulaat-generaal controleert uw aanvraag. Is uw aanvraag compleet? Dan ontvangt u een bevestiging en verdere instructies voor uw afspraak.", "en": "**Requesting an appointment**\n\n- Step 1 is to create your personal checklist. This will tell you which documents you need for your application. Are you applying for a passport or ID card for several people? If so, please create a separate checklist for each applicant.\n- Fill in the application form. Please use exactly the same personal details as those on your current Dutch passport, ID card or birth certificate.\n- Send your appointment request, together with scans of all the documents indicated in your personal checklist to [e-mailadres post]. Attach no more than 2 PDF files, containing scans of the documents.\n- In your email, please explain why you wish to apply for your passport or ID card in [stad MVA-sessie].\n- The consulate-general will check your application. Once we have established your application is complete, you will receive a confirmation email and instructions for your appointment.", "es": "**Pedir cita**\n\n- Prepare primero su lista personal de control en el paso 1. En dicha lista de control puede leer qué documentos necesita para su solicitud. ¿Solicita un pasaporte o tarjeta de identidad para varias personas? Prepare una lista de control aparte para cada solicitante.\n- Rellene el formulario de solicitud. Utilice exactamente los mismos datos personales de su actual pasaporte neerlandés, tarjeta de identidad o certificado de nacimiento.\n- Envíe su petición de cita conjuntamente con todos los documentos de su lista personal de control a [e-mailadres post]. Adjunte los documentos en un máximo de 2 ficheros en formato pdf.\n- Indique los motivos por los que desea solicitar su pasaporte o tarjeta de identidad en [stad MVA-sessie].\n- El consulado general controla su solicitud. ¿Está completa su solicitud? Entonces recibirá una confirmación y el resto de las instrucciones para su cita.", "fr": "**Demande de rendez-vous**\n\n- Commencez par générer votre liste de contrôle personnelle à l’étape 1. Cette liste indique les documents requis pour votre demande. Vous faites une demande de passeport ou de carte d’identité pour plusieurs personnes ? Dans ce cas, établissez une liste de contrôle distincte pour chaque demandeur.\n- Remplissez le formulaire de demande. Indiquez exactement les mêmes données personnelles que celles figurant sur votre passeport néerlandais, votre carte d’identité ou votre acte de naissance actuels.\n- Envoyez votre demande de rendez-vous accompagnée de tous les documents figurant sur votre liste de contrôle à [e-mailadres post]. Rassemblez tous vos documents en 2 fichiers PDF maximum.\n- Dans votre e-mail, expliquez pourquoi vous souhaitez demander un passeport ou une carte d’identité à [stad MVA-sessie].\n- Le consulat général contrôle votre demande. Si votre dossier est complet, vous recevez une confirmation et les instructions pour votre rendez-vous."}}}, {"id": "spanje_kop", "group": "Afspraak maken (Spanje)", "name": "Afspraak maken (Spanje) – kop", "v": {"A": {"nl": "**Afspraak maken**", "en": "**Make an appointment**", "es": "**Pedir cita**", "fr": "**Prendre rendez-vous**"}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "spanje_periode", "group": "Afspraak maken (Spanje)", "name": "Afspraak maken (Spanje) – periode met tijden", "v": {"A": {"nl": "Voldoet u aan de voorwaarden? Dan kunt u een afspraak maken van [startdatum afspraken] om [starttijd] tot [einddatum afspraken] om [eindtijd].", "en": "If you meet these conditions, you can make an appointment from [startdatum afspraken] at [starttijd] until [einddatum afspraken] at [eindtijd].", "es": "¿Cumple usted las condiciones? Entonces puede pedir cita entre el [startdatum afspraken] a las [starttijd] y el [einddatum afspraken] a las [eindtijd].", "fr": "Si vous remplissez les conditions requises, vous pouvez prendre rendez-vous entre le [startdatum afspraken] à [starttijd] et le [einddatum afspraken] à [eindtijd]."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "spanje_periode_eind", "group": "Afspraak maken (Spanje)", "name": "Afspraak maken (Spanje) – periode, alleen eindtijd", "v": {"A": {"nl": "Voldoet u aan de voorwaarden? Dan kunt u een afspraak maken van [startdatum afspraken] tot [einddatum afspraken] om [eindtijd].", "en": "If you meet these conditions, you can make an appointment from [startdatum afspraken] until [einddatum afspraken] at [eindtijd].", "es": "¿Cumple usted las condiciones? Entonces puede pedir cita entre el [startdatum afspraken] y el [einddatum afspraken] a las [eindtijd].", "fr": "Si vous remplissez les conditions requises, vous pouvez prendre rendez-vous entre le [startdatum afspraken] et le [einddatum afspraken] à [eindtijd]."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "spanje_periode_start", "group": "Afspraak maken (Spanje)", "name": "Afspraak maken (Spanje) – periode, alleen starttijd", "v": {"A": {"nl": "Voldoet u aan de voorwaarden? Dan kunt u een afspraak maken van [startdatum afspraken] om [starttijd] tot en met [einddatum afspraken].", "en": "If you meet these conditions, you can make an appointment from [startdatum afspraken] at [starttijd] up to and including [einddatum afspraken].", "es": "¿Cumple usted las condiciones? Entonces puede pedir cita desde el [startdatum afspraken] a las [starttijd] hasta el [einddatum afspraken].", "fr": "Si vous remplissez les conditions requises, vous pouvez prendre rendez-vous du [startdatum afspraken] à [starttijd] au [einddatum afspraken] inclus."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "spanje_periode_datum", "group": "Afspraak maken (Spanje)", "name": "Afspraak maken (Spanje) – periode alleen data", "v": {"A": {"nl": "Voldoet u aan de voorwaarden? Dan kunt u een afspraak maken van [startdatum afspraken] tot en met [einddatum afspraken].", "en": "If you meet these conditions, you can make an appointment from [startdatum afspraken] up to and including [einddatum afspraken].", "es": "¿Cumple usted las condiciones? Entonces puede pedir cita desde el [startdatum afspraken] hasta el [einddatum afspraken].", "fr": "Si vous remplissez les conditions requises, vous pouvez prendre rendez-vous du [startdatum afspraken] au [einddatum afspraken] inclus."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "spanje_stappen", "group": "Afspraak maken (Spanje)", "name": "Afspraak maken (Spanje) – stappen", "v": {"A": {"nl": "- Stuur een e-mail naar: [e-mailadres MVA]\n- Vermeld in uw e-mail uw volledige naam, geboortedatum en woonplaats. Vraagt u het aan voor uw kind? Zet dan de gegevens van uw kind erbij.\n- Schrijf kort waarom u een afspraak maakt en voeg de juiste documenten toe:", "en": "- Send an email to: [e-mailadres MVA].\n- In your email, provide your full name, date of birth and the town/city where you live. If the application is for your child, also include your child's details.\n- Briefly explain why you are making an appointment and attach the correct documents:", "es": "- Envíe un correo electrónico a: [e-mailadres MVA]\n- Mencione en su correo su nombre completo, su fecha de nacimiento y su lugar de domicilio. Si solicita el documento para su hijo/a, añada también los datos de su hijo/a.\n- Describa brevemente por qué pide cita y adjunte los documentos adecuados.", "fr": "- Envoyez un mail à [e-mailadres MVA].\n- Dans votre mail, précisez vos nom et prénoms complets ainsi que votre date de naissance et votre commune. Si vous faites la demande pour un enfant, les mêmes données le concernant doivent également être précisées.\n- Indiquez brièvement le motif de votre rendez-vous et joignez les documents requis :"}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "meesturen", "group": "Afspraak maken (Spanje)", "name": "Meesturen (Spanje)", "v": {"A": {"nl": "**Meesturen**\n\nIn uw e-mail geeft u aan welke situatie op u van toepassing is:\n\n- Bent u slecht ter been?\\\n  Stuur een medische verklaring mee (maximaal 1 maand oud) waaruit blijkt dat u langdurig niet mobiel bent.\n- Bent u 70 jaar of ouder?\\\n  Stuur een kopie mee van uw huidige paspoort of ID-kaart en een 'certificado de empadronamiento' (maximaal 3 maanden oud).\n- Is uw kind 4 jaar of jonger?\\\n  Stuur een kopie mee van een bewijs waarop de leeftijd van uw kind staat.", "en": "**Documents**\n\nIn your email, indicate which situation applies to you:\n\n- If you have mobility issues,\\\n  attach a doctor's certificate (issued no more than 1 month ago) showing that you have chronic issues that affect your mobility.\n- If you are 70 or older,\\\n  attach a copy of your current passport or ID card and a 'certificado de empadronamiento' (issued no more than 3 months ago).\n- If your child is younger than 5,\\\n  attach a copy of a document proving your child's age.", "es": "**Documentos**\n\nAl pedir la cita debe indicar qué situación se le aplica:\n\n- ¿Tiene problemas para caminar?\\\n  Adjunte un certificado médico (con una antigüedad máxima de 1 mes) del que se desprenda que tiene problemas de movilidad de larga duración.\n- ¿Tiene usted 70 años o más?\\\n  Adjunte una copia de su actual pasaporte o tarjeta de identidad y un certificado de empadronamiento (con una antigüedad máxima de 3 meses).\n- ¿Tiene su hijo/a 4 años o menos?\\\n  Adjunte una copia de un comprobante en el que conste la edad de su hijo/a.", "fr": "**Documents à fournir**\n\nLes documents requis varient selon votre situation :\n\n- Si vous avez des problèmes de mobilité,\\\n  joignez un certificat médical (datant de moins d’un mois) attestant votre mobilité réduite de longue durée.\n- Si vous avez 70 ans ou plus,\\\n  joignez une copie de votre passeport ou carte d’identité en cours de validité ainsi qu’un « certificado de empadronamiento » (datant de moins de 3 mois).\n- Si votre enfant a 4 ans ou moins,\\\n  joignez une copie d’un document attestant son âge."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "aangevraagd", "group": "Heeft u een afspraak aangevraagd?", "name": "Heeft u een afspraak aangevraagd?", "v": {"A": {"nl": "**Heeft u een afspraak aangevraagd?**\n\nDe ambassade beoordeelt alle afspraakverzoeken. Komt u in aanmerking voor een afspraak? Dan ontvangt u uiterlijk op [datum bevestiging] een bevestiging via e-mail.", "en": "**Did you request an appointment?**\n\nThe embassy assesses all appointment requests. If your request is granted, you will receive a confirmation email no later than [datum bevestiging].", "es": "**¿Ha pedido una cita?**\n\nLa embajada evalúa todas las solicitudes. ¿Ha conseguido una cita? Entonces recibirá una confirmación por correo electrónico como máximo el [datum bevestiging].", "fr": "**Vous avez demandé un rendez-vous ?**\n\nL’ambassade examine toutes les demandes. Si vous avez obtenu un rendez-vous, vous recevrez une confirmation par mail au plus tard le [datum bevestiging]."}, "B": {"nl": "**Heeft u een afspraak aangevraagd?**\n\nHet consulaat-generaal beoordeelt alle afspraakverzoeken. Komt u in aanmerking voor een afspraak? Dan ontvangt u uiterlijk op [datum bevestiging] een bevestiging via e-mail.", "en": "**Did you request an appointment?**\n\nThe consulate-general assesses all appointment requests. If your request is granted, you will receive a confirmation email no later than [datum bevestiging].", "es": "**¿Ha pedido una cita?**\n\nEl consulado general evalúa todas las solicitudes. ¿Ha conseguido una cita? Entonces recibirá una confirmación por correo electrónico como máximo el [datum bevestiging].", "fr": "**Vous avez demandé un rendez-vous ?**\n\nLe consulat général examine toutes les demandes. Si vous avez obtenu un rendez-vous, vous recevrez une confirmation par mail au plus tard le [datum bevestiging]."}}}, {"id": "toeslag", "group": "Toeslag", "name": "Toeslag", "v": {"A": {"nl": "**Toeslag**\n\nVoor een aanvraag op deze locatie betaalt u per paspoort of ID-kaart € 27,45 extra.", "en": "**Supplementary fee**\n\nYou must pay an additional €27.45 for each passport or ID card applied for at this temporary location.", "es": "**Suplemento**\n\nPara presentar su solicitud en esta ubicación, debe pagar por pasaporte o tarjeta de identidad 27,45 € extra.", "fr": "**Montant du supplément**\n\nPour une demande de passeport ou de carte d’identité auprès de ce guichet temporaire, vous devrez payer un supplément de 27,45 euros."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}, {"id": "toeslag_p", "group": "Toeslag", "name": "Toeslag – alleen paspoort", "v": {"A": {"nl": "**Toeslag**\n\nVoor een aanvraag op deze locatie betaalt u per paspoort € 27,45 extra.", "en": "**Supplementary fee**\n\nYou must pay an additional €27.45 for each passport applied for at this temporary location.", "es": "**Suplemento**\n\nPara presentar su solicitud en esta ubicación, debe pagar por pasaporte 27,45 € extra.", "fr": "**Montant du supplément**\n\nPour une demande de passeport auprès de ce guichet temporaire, vous devrez payer un supplément de 27,45 euros."}, "B": {"nl": "", "en": "", "es": "", "fr": ""}}}]/*/BLOCKS*/;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const emptyLang=()=>({nl:"",en:"",es:"",fr:""});
+const normKey=s=>s.trim().replace(/\s+/g," ").toLowerCase();
+function normVal(x){return {v:String((x&&x.v)||""),per:!!(x&&x.per),lang:{...emptyLang(),...((x&&x.lang)||{})},src:String((x&&x.src)||""),
+  dates:Array.isArray(x&&x.dates)?x.dates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort():[],time:/^\d{1,2}:\d{2}$/.test((x&&x.time)||"")?x.time:""};}
+const BUILTIN_CITIES=/*CITIES*/[{"nl": "Accra", "en": "Accra", "es": "Accra", "fr": "Accra", "post": "ambassade"}, {"nl": "Addis Abeba", "en": "Addis Ababa", "es": "Addis Abeba", "fr": "Addis Abeba", "post": "ambassade"}, {"nl": "Algiers", "en": "Algiers", "es": "Argel", "fr": "Alger", "post": "ambassade"}, {"nl": "Amman", "en": "Amman", "es": "Ammán", "fr": "Amman", "post": "ambassade"}, {"nl": "Ankara", "en": "Ankara", "es": "Ankara", "fr": "Ankara", "post": "ambassade"}, {"nl": "Astana", "en": "Astana", "es": "Astaná", "fr": "Astana", "post": "ambassade"}, {"nl": "Athene", "en": "Athens", "es": "Atenas", "fr": "Athènes", "post": "ambassade"}, {"nl": "Atlanta", "en": "Atlanta", "es": "Atlanta", "fr": "Atlanta", "post": "consulaat-generaal"}, {"nl": "Bagdad", "en": "Baghdad", "es": "Bagdad", "fr": "Bagdad", "post": "ambassade"}, {"nl": "Bamako", "en": "Bamako", "es": "Bamako", "fr": "Bamako", "post": "ambassade"}, {"nl": "Bangalore", "en": "Bangalore", "es": "Bangalore", "fr": "Bangalore", "post": "consulaat-generaal"}, {"nl": "Bangkok", "en": "Bangkok", "es": "Bangkok", "fr": "Bangkok", "post": "ambassade"}, {"nl": "Beiroet", "en": "Beirut", "es": "Beirut", "fr": "Beyrouth", "post": "ambassade"}, {"nl": "Belgrado", "en": "Belgrade", "es": "Belgrado", "fr": "Belgrade", "post": "ambassade"}, {"nl": "Berlijn", "en": "Berlin", "es": "Berlín", "fr": "Berlin", "post": "ambassade"}, {"nl": "Bern", "en": "Bern", "es": "Berna", "fr": "Berne", "post": "ambassade"}, {"nl": "Boedapest", "en": "Budapest", "es": "Budapest", "fr": "Budapest", "post": "ambassade"}, {"nl": "Boekarest", "en": "Bucharest", "es": "Bucarest", "fr": "Bucarest", "post": "ambassade"}, {"nl": "Bogotá", "en": "Bogotá", "es": "Bogotá", "fr": "Bogota", "post": "ambassade"}, {"nl": "Buenos Aires", "en": "Buenos Aires", "es": "Buenos Aires", "fr": "Buenos Aires", "post": "ambassade"}, {"nl": "Caïro", "en": "Cairo", "es": "El Cairo", "fr": "Le Caire", "post": "ambassade"}, {"nl": "Caracas", "en": "Caracas", "es": "Caracas", "fr": "Caracas", "post": "ambassade"}, {"nl": "Colombo", "en": "Colombo", "es": "Colombo", "fr": "Colombo", "post": "ambassade"}, {"nl": "Cotonou", "en": "Cotonou", "es": "Cotonú", "fr": "Cotonou", "post": "ambassade"}, {"nl": "Dakar", "en": "Dakar", "es": "Dakar", "fr": "Dakar", "post": "ambassade"}, {"nl": "Dar es Salaam", "en": "Dar es Salaam", "es": "Dar es Salaam", "fr": "Dar es Salam", "post": "ambassade"}, {"nl": "Dhaka", "en": "Dhaka", "es": "Dhaka", "fr": "Dacca", "post": "ambassade"}, {"nl": "Doha", "en": "Doha", "es": "Doha", "fr": "Doha", "post": "ambassade"}, {"nl": "Dubai", "en": "Dubai", "es": "Dubái", "fr": "Dubaï", "post": "consulaat-generaal"}, {"nl": "Dublin", "en": "Dublin", "es": "Dublín", "fr": "Dublin", "post": "ambassade"}, {"nl": "Guangzhou", "en": "Guangzhou", "es": "Cantón", "fr": "Canton", "post": "consulaat-generaal"}, {"nl": "Hanoi", "en": "Hanoi", "es": "Hanoi", "fr": "Hanoï", "post": "ambassade"}, {"nl": "Harare", "en": "Harare", "es": "Harare", "fr": "Hararé", "post": "ambassade"}, {"nl": "Havana", "en": "Havana", "es": "La Habana", "fr": "La Havane", "post": "ambassade"}, {"nl": "Helsinki", "en": "Helsinki", "es": "Helsinki", "fr": "Helsinki", "post": "ambassade"}, {"nl": "Ho Chi Minh Stad", "en": "Ho Chi Minh City", "es": "Ciudad Ho Chi Minh", "fr": "Hô Chi Minh-Ville", "post": "consulaat-generaal"}, {"nl": "Hongkong", "en": "Hong Kong", "es": "Hong Kong", "fr": "Hong Kong", "post": "consulaat-generaal"}, {"nl": "Islamabad", "en": "Islamabad", "es": "Islamabad", "fr": "Islamabad", "post": "ambassade"}, {"nl": "Istanbul", "en": "Istanbul", "es": "Estambul", "fr": "Istanbul", "post": "consulaat-generaal"}, {"nl": "Jakarta", "en": "Jakarta", "es": "Yakarta", "fr": "Jakarta", "post": "ambassade"}, {"nl": "Kaapstad", "en": "Cape Town", "es": "Ciudad del Cabo", "fr": "Le Cap", "post": "consulaat-generaal"}, {"nl": "Kampala", "en": "Kampala", "es": "Kampala", "fr": "Kampala", "post": "ambassade"}, {"nl": "Kigali", "en": "Kigali", "es": "Kigali", "fr": "Kigali", "post": "ambassade"}, {"nl": "Kinshasa", "en": "Kinshasa", "es": "Kinshasa", "fr": "Kinshasa", "post": "ambassade"}, {"nl": "Koeweit", "en": "Kuwait City", "es": "Kuwait", "fr": "Koweït", "post": "ambassade"}, {"nl": "Kopenhagen", "en": "Copenhagen", "es": "Copenhague", "fr": "Copenhague", "post": "ambassade"}, {"nl": "Kuala Lumpur", "en": "Kuala Lumpur", "es": "Kuala Lumpur", "fr": "Kuala Lumpur", "post": "ambassade"}, {"nl": "Lagos", "en": "Lagos", "es": "Lagos", "fr": "Lagos", "post": "consulaat-generaal"}, {"nl": "Lima", "en": "Lima", "es": "Lima", "fr": "Lima", "post": "ambassade"}, {"nl": "Lissabon", "en": "Lisbon", "es": "Lisboa", "fr": "Lisbonne", "post": "ambassade"}, {"nl": "Ljubljana", "en": "Ljubljana", "es": "Liubliana", "fr": "Ljubljana", "post": "ambassade"}, {"nl": "Londen", "en": "London", "es": "Londres", "fr": "Londres", "post": "ambassade"}, {"nl": "Luanda", "en": "Luanda", "es": "Luanda", "fr": "Luanda", "post": "ambassade"}, {"nl": "Luxemburg", "en": "Luxembourg", "es": "Luxemburgo", "fr": "Luxembourg", "post": "ambassade"}, {"nl": "Madrid", "en": "Madrid", "es": "Madrid", "fr": "Madrid", "post": "ambassade"}, {"nl": "Manilla", "en": "Manila", "es": "Manila", "fr": "Manille", "post": "ambassade"}, {"nl": "Maputo", "en": "Maputo", "es": "Maputo", "fr": "Maputo", "post": "ambassade"}, {"nl": "Mexico-Stad", "en": "Mexico City", "es": "Ciudad de México", "fr": "Mexico", "post": "ambassade"}, {"nl": "Miami", "en": "Miami", "es": "Miami", "fr": "Miami", "post": "consulaat-generaal"}, {"nl": "Moskou", "en": "Moscow", "es": "Moscú", "fr": "Moscou", "post": "ambassade"}, {"nl": "Mumbai", "en": "Mumbai", "es": "Mumbai", "fr": "Bombay", "post": "consulaat-generaal"}, {"nl": "Muscat", "en": "Muscat", "es": "Mascate", "fr": "Mascate", "post": "ambassade"}, {"nl": "Nairobi", "en": "Nairobi", "es": "Nairobi", "fr": "Nairobi", "post": "ambassade"}, {"nl": "New Delhi", "en": "New Delhi", "es": "Nueva Delhi", "fr": "New Delhi", "post": "ambassade"}, {"nl": "New York", "en": "New York", "es": "Nueva York", "fr": "New York", "post": "consulaat-generaal"}, {"nl": "Nicosia", "en": "Nicosia", "es": "Nicosia", "fr": "Nicosie", "post": "ambassade"}, {"nl": "Oslo", "en": "Oslo", "es": "Oslo", "fr": "Oslo", "post": "ambassade"}, {"nl": "Ottawa", "en": "Ottawa", "es": "Ottawa", "fr": "Ottawa", "post": "ambassade"}, {"nl": "Panama-Stad", "en": "Panama City", "es": "Ciudad de Panamá", "fr": "Panama", "post": "ambassade"}, {"nl": "Paramaribo", "en": "Paramaribo", "es": "Paramaribo", "fr": "Paramaribo", "post": "ambassade"}, {"nl": "Parijs", "en": "Paris", "es": "París", "fr": "Paris", "post": "ambassade"}, {"nl": "Peking", "en": "Beijing", "es": "Beijing", "fr": "Pékin", "post": "ambassade"}, {"nl": "Port of Spain", "en": "Port of Spain", "es": "Puerto España", "fr": "Port-d’Espagne", "post": "ambassade"}, {"nl": "Praag", "en": "Prague", "es": "Praga", "fr": "Prague", "post": "ambassade"}, {"nl": "Pretoria", "en": "Pretoria", "es": "Pretoria", "fr": "Prétoria", "post": "ambassade"}, {"nl": "Rabat", "en": "Rabat", "es": "Rabat", "fr": "Rabat", "post": "ambassade"}, {"nl": "Ramallah", "en": "Ramallah", "es": "Ramala", "fr": "Ramallah"}, {"nl": "Riyadh", "en": "Riyadh", "es": "Riad", "fr": "Riyad", "post": "ambassade"}, {"nl": "Rome", "en": "Rome", "es": "Roma", "fr": "Rome", "post": "ambassade"}, {"nl": "San Francisco", "en": "San Francisco", "es": "San Francisco", "fr": "San Francisco", "post": "consulaat-generaal"}, {"nl": "San José", "en": "San José", "es": "San José", "fr": "San José", "post": "ambassade"}, {"nl": "Santiago de Chile", "en": "Santiago de Chile", "es": "Santiago de Chile", "fr": "Santiago", "post": "ambassade"}, {"nl": "Santo Domingo", "en": "Santo Domingo", "es": "Santo Domingo", "fr": "Saint-Domingue", "post": "ambassade"}, {"nl": "São Paulo", "en": "São Paulo", "es": "São Paulo", "fr": "Sao Paulo", "post": "consulaat-generaal"}, {"nl": "Sarajevo", "en": "Sarajevo", "es": "Sarajevo", "fr": "Sarajevo", "post": "ambassade"}, {"nl": "Seoel", "en": "Seoul", "es": "Seúl", "fr": "Séoul", "post": "ambassade"}, {"nl": "Shanghai", "en": "Shanghai", "es": "Shanghái", "fr": "Shanghai", "post": "consulaat-generaal"}, {"nl": "Singapore", "en": "Singapore", "es": "Singapur", "fr": "Singapour", "post": "ambassade"}, {"nl": "Skopje", "en": "Skopje", "es": "Skopie", "fr": "Skopje", "post": "ambassade"}, {"nl": "Sofia", "en": "Sofia", "es": "Sofía", "fr": "Sofia", "post": "ambassade"}, {"nl": "Stockholm", "en": "Stockholm", "es": "Estocolmo", "fr": "Stockholm", "post": "ambassade"}, {"nl": "Sydney", "en": "Sydney", "es": "Sídney", "fr": "Sydney", "post": "consulaat-generaal"}, {"nl": "Taipei", "en": "Taipei", "es": "Taipéi", "fr": "Taipei"}, {"nl": "Tbilisi", "en": "Tbilisi", "es": "Tiflis", "fr": "Tbilissi", "post": "ambassade"}, {"nl": "Teheran", "en": "Tehran", "es": "Teherán", "fr": "Téhéran", "post": "ambassade"}, {"nl": "Tel Aviv", "en": "Tel Aviv", "es": "Tel Aviv", "fr": "Tel-Aviv-Jaffa", "post": "ambassade"}, {"nl": "Tokio", "en": "Tokyo", "es": "Tokio", "fr": "Tokyo", "post": "ambassade"}, {"nl": "Toronto", "en": "Toronto", "es": "Toronto", "fr": "Toronto", "post": "consulaat-generaal"}, {"nl": "Tunis", "en": "Tunis", "es": "Túnez", "fr": "Tunis", "post": "ambassade"}, {"nl": "Valletta", "en": "Valletta", "es": "La Valeta", "fr": "La Valette", "post": "ambassade"}, {"nl": "Vancouver", "en": "Vancouver", "es": "Vancouver", "fr": "Vancouver", "post": "consulaat-generaal"}, {"nl": "Warschau", "en": "Warsaw", "es": "Varsovia", "fr": "Varsovie", "post": "ambassade"}, {"nl": "Washington D.C.", "en": "Washington, D.C.", "es": "Washington, D.C.", "fr": "Washington", "post": "ambassade"}, {"nl": "Wellington", "en": "Wellington", "es": "Wellington", "fr": "Wellington", "post": "ambassade"}, {"nl": "Wenen", "en": "Vienna", "es": "Viena", "fr": "Vienne", "post": "ambassade"}, {"nl": "Zagreb", "en": "Zagreb", "es": "Zagreb", "fr": "Zagreb", "post": "ambassade"}]/*/CITIES*/;
+/* Type of post per city in the list (from the NWW contact pages, 23 Dec): "ambassade", "consulaat-generaal" or none. */
+const postType=v=>{const t=String(v||"").trim().toLowerCase();return t==="ambassade"||t==="consulaat-generaal"?t:"";};
+function normPlaces(list,builtin){
+  if(!Array.isArray(list))return builtin.map(c=>({...c}));
+  return list.filter(c=>c&&String(c.nl||"").trim()).map(c=>{const nl=String(c.nl).trim();const o={nl};["en","es","fr"].forEach(k=>o[k]=String(c[k]||"").trim()||nl);const t=postType(c.post);if(t)o.post=t;return o;});
+}
+function normBlocks(list){
+  const byId={};(Array.isArray(list)?list:[]).forEach(b=>{if(b&&b.id)byId[b.id]=b;});
+  const pick=(src,def)=>{const o={};LANGS.forEach(l=>{o[l.k]=(src&&typeof src[l.k]==="string")?src[l.k]:def[l.k];});return o;};
+  return BUILTIN_BLOCKS.map(d=>{const u=byId[d.id];return {id:d.id,group:d.group,name:d.name,v:{A:pick(u&&u.v&&u.v.A,d.v.A),B:pick(u&&u.v&&u.v.B,d.v.B)}};});
+}
+const DOCS=[{k:"beide",n:"Paspoort en ID-kaart"},{k:"paspoort",n:"Alleen paspoort"}];
+const STATUS=[{k:"open",n:"Open"},{k:"vanaf",n:"Nog niet open – vanaf datum"},{k:"tussen",n:"Nog niet open – periode"},{k:"onbekend",n:"Nog niet open – datum onbekend"},{k:"vol",n:"Volgeboekt"}];
+const METHOD=[{k:"email",n:"Via e-mail"},{k:"systeem",n:"Via afsprakensysteem"},{k:"checklist",n:"Afspraakverzoek met checklist"}];
+const GROUP=[{k:"iedereen",n:"Iedereen"},{k:"voorrang",n:"Voorrang voor doelgroep"},{k:"spanje",n:"Alleen doelgroep: Spanje"}];
+const PRESETS=[
+  {n:"Afspraak maken via e-mail",c:{status:"open",method:"email",group:"iedereen"}},
+  {n:"Afspraak maken via afsprakensysteem",c:{status:"open",method:"systeem",group:"iedereen"}},
+  {n:"Nog geen afspraak maken",c:{status:"vanaf",group:"iedereen"}},
+  {n:"Nog geen afspraak maken – afspraak maken tussen X en Y",c:{status:"tussen",group:"iedereen"}},
+  {n:"Volgeboekt",c:{status:"vol"}},
+  {n:"Doelgroep met voorrang",c:{status:"open",method:"email",group:"voorrang"}},
+  {n:"Alleen de doelgroep komt in aanmerking: Spanje",c:{status:"tussen",group:"spanje"}},
+  {n:"Afspraakverzoek met checklist en documenten",c:{status:"open",method:"checklist",group:"iedereen",docs:"paspoort"}}];
+const TIMES=[{k:"met",n:"Begin- en eindtijd"},{k:"eind",n:"Alleen eindtijd"},{k:"start",n:"Alleen starttijd"},{k:"data",n:"Geen tijden"}];
+const DEFAULT_C={status:"open",docs:"beide",method:"email",group:"iedereen",times:"met"};
+function normC(c){
+  const o={...DEFAULT_C,...(c&&typeof c==="object"?c:{})};
+  if(!STATUS.some(x=>x.k===o.status))o.status="open";
+  if(!METHOD.some(x=>x.k===o.method))o.method="email";
+  if(!GROUP.some(x=>x.k===o.group))o.group="iedereen";
+  if(!TIMES.some(x=>x.k===o.times))o.times="met";
+  if(!DOCS.some(x=>x.k===o.docs))o.docs="beide";
+  if(o.group==="voorrang"&&o.method==="systeem")o.method="email";
+  if(o.group==="spanje"&&o.status!=="vol"&&o.docs==="paspoort")o.docs="beide";
+  return o;
+}
+function freshState(){return {blocks:normBlocks(null),c:{...DEFAULT_C},ab:"A",editBlock:"",editVer:"A",editLang:"nl",vals:{},hidden:{},
+  cities:normPlaces(null,BUILTIN_CITIES),updatedAt:0};}
+let state=freshState();
+function save(){
+  state.updatedAt=Date.now();
+}
+
+/* ---------- fields ---------- */
+const V1="\u0001",V2="\u0002",M1="\u0003",M2="\u0004",BRK="\u0005",NOTE="\u0006";
+const TOKEN=/\[([^\[\]\n]+)\](?!\()/g;
+const MONTHS={
+  nl:["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"],
+  en:["January","February","March","April","May","June","July","August","September","October","November","December"],
+  es:["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"],
+  fr:["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"]};
+const AND={nl:" en ",en:" and ",es:" y ",fr:" et "};
+const ftype=k=>/datum/.test(k)?"date":/tijd/.test(k)?"time":/stad/.test(k)?"city":"text";
+const isSingleDate=k=>/^(start|eind)|bevestiging/.test(k);
+const isoD=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+/* All days listed: "28, 29 en 30 oktober 2026", "30 november en 1 december 2026" */
+function fmtDates(list,lang){
+  const ds=[...new Set(list)].sort().map(s=>{const [y,m,d]=s.split("-").map(Number);return {y,m:m-1,d};});
+  if(!ds.length)return "";
+  const sep=lang==="es"?" de ":" ";
+  const tok=ds.map((x,i)=>{
+    const n=ds[i+1];let t=(lang==="fr"&&x.d===1)?"1er":String(x.d);
+    if(!n||n.m!==x.m||n.y!==x.y)t+=sep+MONTHS[lang][x.m];
+    if(!n||n.y!==x.y)t+=sep+x.y;
+    return t;
+  });
+  return tok.length===1?tok[0]:tok.slice(0,-1).join(", ")+AND[lang]+tok[tok.length-1];
+}
+/* NL 9.00 uur · EN 9.00 · ES 9.00 horas · FR 9 h / 9 h 30 */
+function fmtTime(t,lang){
+  const m=/^(\d{1,2}):(\d{2})$/.exec(t||"");if(!m)return "";
+  const h=+m[1],mm=m[2];
+  if(lang==="fr")return h+" h"+(mm==="00"?"":" "+mm);
+  const base=h+"."+mm;
+  return lang==="nl"?base+" uur":lang==="es"?base+" horas":base;
+}
+function valueOf(k,lang){
+  const x=state.vals[k];if(!x)return "";
+  const ty=ftype(k);
+  if(ty==="date")return fmtDates(x.dates,lang);
+  if(ty==="time")return fmtTime(x.time,lang);
+  return ((x.per&&x.lang[lang].trim())||x.v.trim());
+}
+function fill(body,lang){
+  const missing=new Set();
+  const field=name=>{const k=normKey(name),val=valueOf(k,lang);if(val)return V1+val+V2;missing.add(name.trim());return M1+name.trim()+M2;};
+  TOKEN.lastIndex=0;
+  let out=body.replace(TOKEN,(all,inner)=>field(inner));
+  if(lang==="fr")out=out.replace(/(^|[\s(«])à \u0001(Le|Les) /g,(m,pre,art)=>pre+(art==="Les"?"aux":"au")+" "+V1);
+  return {text:out,missing:[...missing]};
+}
+
+/* ---------- small formatter: paragraphs, **bold**, lists, tables, links ---------- */
+/* Links: [text](address); the address may be a field, e.g. ([link afsprakensysteem]). Only https, http and mailto become a link
+   (MVA-07); an empty address field leaves the text plus a visible [name]; any other address leaves the text only. */
+const LINK=/\[([^\[\]]+)\]\(((?:[^()]|\([^()]*\))*)\)/g;
+function linkTo(u){
+  const m=/\u0003([^\u0004]*)\u0004/.exec(u);if(m)return {miss:m[1]};
+  u=u.replace(/[\u0001\u0002]/g,"").trim();
+  if(/^www\./i.test(u))u="https://"+u;
+  return /^(https?:\/\/|mailto:)[^\s"<>]+$/i.test(u)?{u}:{};
+}
+const linkOut=(t,u,attrs)=>{const r=linkTo(u);return r.u?'<a href="'+r.u+'"'+attrs+'>'+t+'</a>':t+(r.miss?" \u0003"+r.miss+"\u0004":"");};
+const EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+function inline(s,mode){
+  s=s.replace(/\u0006/g,"").replace(/\\\n/g,BRK).replace(/\\$/,"").replace(/\n/g," ");
+  if(mode==="cms"){
+    /* e-mail addresses filled in from a field become mailto links, as on the live pages */
+    return s.replace(/<([^<>\s]+@[^<>\s]+)>/g,"$1").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))
+      .replace(LINK,(m,t,u)=>linkOut(t,u,""))
+      .replace(/\u0001([^\u0001\u0002]*)\u0002/g,(m,v)=>EMAIL.test(v)?'<a href="mailto:'+v+'">'+v+'</a>':v)
+      .replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/[\u0001\u0002]/g,"").replace(/\u0003([^\u0004]*)\u0004/g,"[$1]").replace(/\u0005/g,"<br>");
+  }
+  if(mode==="plain"){
+    return s.replace(LINK,(m,t,u)=>{const r=linkTo(u);return t+(r.miss?" \u0003"+r.miss+"\u0004":"");})
+      .replace(/<([^<>\s]+@[^<>\s]+)>/g,"$1").replace(/\*\*(.+?)\*\*/g,"$1")
+      .replace(/[\u0001\u0002]/g,"").replace(/\u0003([^\u0004]*)\u0004/g,"[$1]").replace(/\u0005/g,"\n");
+  }
+  let h=esc(s);
+  h=h.replace(LINK,(m,t,u)=>linkOut(t,u,' target="_blank" rel="noopener"'));
+  h=h.replace(/&lt;([^&\s]+@[^&\s]+)&gt;/g,(m,e)=>'<a href="mailto:'+e+'">'+e+'</a>');
+  h=h.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
+  h=h.replace(/\u0001/g,'<span class="v">').replace(/\u0002/g,"</span>").replace(/\u0003([^\u0004]*)\u0004/g,'<span class="miss">[$1]</span>');
+  return h.replace(/\u0005/g,"<br>");
+}
+const LI=/^(\s*)([-*]|\d+\.)\s+(.*)$/;
+/* HTML for the CMS (copied as source): tab-indented nested lists. A top-level item with a line break ends its list,
+   and the text after the break becomes a paragraph, as on the live pages ("Meesturen"). */
+function cmsList(items){
+  const out=[];let run=[];
+  const tree=list=>{const root={kids:[]},st=[{level:-1,n:root}];list.forEach(it=>{while(st[st.length-1].level>=it.level)st.pop();const n={it,kids:[]};st[st.length-1].n.kids.push(n);st.push({level:it.level,n});});return root.kids;};
+  const emit=(kids,d)=>{const ind="\t".repeat(d),tag=kids[0].it.ordered?"ol":"ul";
+    return ind+"<"+tag+">\n"+kids.map(k=>ind+"\t<li>"+inline(k.it.text,"cms")+(k.kids.length?"\n"+emit(k.kids,d+1)+"\n"+ind+"\t</li>":"</li>")).join("\n")+"\n"+ind+"</"+tag+">";};
+  const flush=()=>{if(run.length)out.push(emit(tree(run),0));run=[];};
+  items.forEach(it=>{
+    const m=it.level===0?/\\\n/.exec(it.text):null;
+    if(!m){run.push(it);return;}
+    run.push({...it,text:it.text.slice(0,m.index)});flush();
+    const rest=it.text.slice(m.index+2).trim();if(rest)out.push("<p>"+inline(rest,"cms")+"</p>");
+  });
+  flush();return out.join("\n\n");
+}
+const isTable=l=>/^\s*\|/.test(l), isSep=l=>/^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-*:?\s*$/.test(l), isBlank=l=>!l.trim()||/^\s*<!--.*-->\s*$/.test(l);
+function render(src){
+  const lines=src.replace(/\r/g,"").split("\n");
+  const hl=[],pl=[],cm=[];let i=0;
+  const cells=r=>r.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim());
+  while(i<lines.length){
+    const ln=lines[i];
+    if(isBlank(ln)){i++;continue;}
+    if(isTable(ln)){
+      const rows=[];while(i<lines.length&&isTable(lines[i])){if(!isSep(lines[i]))rows.push(cells(lines[i]));i++;}
+      {let h="<table>";rows.forEach((r,ri)=>{const tag=ri===0?"th":"td";h+="<tr>"+r.map(c=>"<"+tag+">"+inline(c,"hl")+"</"+tag+">").join("")+"</tr>";});
+      hl.push(h+"</table>");}
+      pl.push(rows.map(r=>r.map(c=>inline(c,"plain")).join("\t")).join("\n"));
+      cm.push("<table>\n"+rows.map((r,ri)=>"\t<tr>"+r.map(c=>{const tag=ri===0?"th":"td";return "<"+tag+">"+inline(c,"cms")+"</"+tag+">";}).join("")+"</tr>").join("\n")+"\n</table>");
+      continue;
+    }
+    if(LI.test(ln)){
+      const items=[];
+      while(i<lines.length&&!isBlank(lines[i])&&!isTable(lines[i])){
+        const m=LI.exec(lines[i]);
+        if(m)items.push({level:Math.floor(m[1].replace(/\t/g,"    ").length/4),ordered:/\d/.test(m[2]),text:m[3]});
+        else if(items.length)items[items.length-1].text+="\n"+lines[i].trim();
+        i++;
+      }
+      {
+        let h="";const stack=[];
+        items.forEach(it=>{
+          const tag=it.ordered?"ol":"ul";
+          while(stack.length&&stack[stack.length-1].level>it.level)h+="</li></"+stack.pop().tag+">";
+          const top=stack[stack.length-1];
+          if(top&&top.level===it.level){
+            if(top.tag!==tag){h+="</li></"+stack.pop().tag+"><"+tag+">";stack.push({level:it.level,tag});}
+            else h+="</li>";
+          }else{h+="<"+tag+">";stack.push({level:it.level,tag});}
+          h+="<li>"+inline(it.text,"hl");
+        });
+        while(stack.length)h+="</li></"+stack.pop().tag+">";
+        hl.push(h);
+      }
+      cm.push(cmsList(items));
+      const counters={};let prevLevel=-1;
+      pl.push(items.map(it=>{
+        if(it.level<prevLevel)Object.keys(counters).forEach(k=>{if(+k>it.level)delete counters[k];});
+        prevLevel=it.level;
+        let mark="•";if(it.ordered){counters[it.level]=(counters[it.level]||0)+1;mark=counters[it.level]+".";}
+        return "    ".repeat(it.level)+mark+" "+inline(it.text,"plain").replace(/\n/g,"\n"+"    ".repeat(it.level)+"  ");
+      }).join("\n"));
+      continue;
+    }
+    const para=[];
+    while(i<lines.length&&!isBlank(lines[i])&&!isTable(lines[i])&&!LI.test(lines[i])){para.push(lines[i]);i++;}
+    const t=para.join("\n");
+    hl.push("<p>"+inline(t,"hl")+"</p>");pl.push(inline(t,"plain"));
+    cm.push(t.charAt(0)===NOTE?'<div class="notification--attention">'+inline(t,"cms")+'</div>'
+      :/^\*\*[^*]+\*\*$/.test(t.trim())?"<h4>"+inline(t.trim().slice(2,-2),"cms")+"</h4>":"<p>"+inline(t,"cms")+"</p>");
+  }
+  return {html:hl.join(""),plain:pl.join("\n\n"),cms:cm.join("\n\n")};
+}
+
+/* ---------- blocks: which blocks, in which order ---------- */
+let blockById={};
+const indexBlocks=()=>{blockById={};state.blocks.forEach(b=>blockById[b.id]=b);};
+indexBlocks();
+const results={};
+let fieldSig="";
+/* The booking method only shows in the text when booking steps do: booking open, or Voorrang. Spain has its own steps. */
+const methodUsed=c=>c.status!=="vol"&&c.group!=="spanje"&&(c.status==="open"||c.group==="voorrang");
+/* Passport-only text: chosen under Documenten. Since 28 Dec the checklist has a version for passport and ID card too. */
+const passOnly=c=>c.docs==="paspoort";
+/* Returns block ids in page order; an inner array is one paragraph (joined with a line break). */
+function plan(c){
+  const vol=c.status==="vol",sp=!vol&&c.group==="spanje",vr=!vol&&c.group==="voorrang";
+  const po=passOnly(c),ck=methodUsed(c)&&c.method==="checklist";
+  const p=[],lo=[];
+  if(c.status!=="open")lo.push("letop_"+c.status);
+  if(sp)lo.push("letop_spanje");
+  if(lo.length)p.push(lo);
+  p.push(po?"intro_p":"intro","wanneer");
+  if(!vol){
+    if(vr)p.push("voorwie_voorrang");
+    if(sp)p.push("voorwie_spanje");
+    if(vr||sp)p.push(po?"goed_p":"goed");
+    const book=c.status==="open"||vr||sp;
+    if(book){
+      if(sp){p.push("spanje_kop");if(c.status!=="onbekend")p.push({data:"spanje_periode_datum",eind:"spanje_periode_eind",start:"spanje_periode_start"}[c.times]||"spanje_periode");p.push("spanje_stappen","meesturen");}
+      else p.push(ck&&!po?"afspraak_checklist_id":"afspraak_"+c.method);
+      if(vr||sp||ck)p.push("aangevraagd");
+    }
+  }
+  p.push(po?"toeslag_p":"toeslag");
+  return p;
+}
+const btxt=(id,lang)=>{const b=blockById[id];if(!b)return "";return (state.ab==="B"&&b.v.B[lang])||b.v.A[lang];};
+function compose(lang){return plan(state.c).map(x=>Array.isArray(x)?x.map(id=>btxt(id,lang)).join("\\\n"):btxt(x,lang)).filter(t=>t.trim()).join("\n\n");}
+/* Source for the HTML copy: the status "Let op" becomes one paragraph marked NOTE (a notification--attention box, line breaks
+   become spaces); the Spain notice stays a normal paragraph, as on the live pages. */
+function composeCms(lang){return plan(state.c).map(x=>Array.isArray(x)?x.map(id=>{const t=btxt(id,lang);return t.trim()&&id==="letop_"+state.c.status?NOTE+t.replace(/\\\n/g," "):t;}).filter(t=>t.trim()).join("\n\n"):btxt(x,lang)).filter(t=>t.trim()).join("\n\n");}
+function currentFields(){
+  const fields=[],seen=new Set();
+  LANGS.forEach(l=>{const t=compose(l.k);let m;TOKEN.lastIndex=0;
+    while((m=TOKEN.exec(t))){const name=m[1];
+      const k=normKey(name);if(!k||seen.has(k))continue;seen.add(k);fields.push({k,label:name.trim()});}});
+  return fields;
+}
+/* ---------- choices and their rules ---------- */
+const SYS="Niet samen: voorrang vraagt om verzoeken die beoordeeld worden, en het afsprakensysteem boekt direct.";
+const SPO="Niet samen: “Voor wie (Spanje)” noemt paspoort of ID-kaart, en voor alleen paspoort is er nog geen Spaanse tekst.";
+function rules(c){
+  const d={status:{},docs:{},method:{},group:{},times:{},all:{},hint:{}};
+  const vol=c.status==="vol";
+  d.hint.times="Alleen voor Spanje. Zonder tijd valt die uit de zin, en de zin past zich aan.";
+  if(vol){d.all.group="Niet gebruikt als de sessie volgeboekt is.";d.hint.group=d.all.group;}
+  if(!methodUsed(c)){
+    d.all.method=vol?"Niet gebruikt als de sessie volgeboekt is.":c.group==="spanje"?"Spanje heeft eigen boekingsstappen.":"Niet gebruikt: de boekingsstappen staan pas in de tekst als boeken open is.";
+    d.hint.method=d.all.method;
+  }else{
+    if(c.group==="voorrang")d.method.systeem=SYS;
+    if(c.method==="systeem")d.group.voorrang=SYS;
+  }
+  if(!vol&&c.group==="spanje"){d.docs.paspoort=SPO;d.hint.docs="Alleen paspoort kan niet bij Spanje: “Voor wie (Spanje)” noemt paspoort of ID-kaart, en daar is nog geen tekst voor.";}
+  if(!vol&&c.docs==="paspoort"){d.group.spanje=SPO;d.hint.group="Spanje kan niet met Alleen paspoort: “Voor wie (Spanje)” noemt paspoort of ID-kaart, en daar is nog geen tekst voor.";}
+  return d;
+}
+function setChoice(key,v){
+  const c=state.c;c[key]=v;
+  if(c.group==="voorrang"&&c.method==="systeem"){
+    if(key==="method"){c.group="iedereen";topStatus("Doelgroep gewijzigd naar Iedereen: voorrang werkt niet met het afsprakensysteem.");}
+    else{c.method="email";topStatus("Afspraak maken gewijzigd naar Via e-mail: voorrang werkt niet met het afsprakensysteem.");}
+  }
+  if(c.group==="spanje"&&c.status!=="vol"&&c.docs==="paspoort"){
+    if(key==="docs"){c.group="iedereen";topStatus("Doelgroep gewijzigd naar Iedereen: voor Spanje is er geen tekst voor alleen paspoort.");}
+    else{c.docs="beide";topStatus("Documenten gewijzigd naar Paspoort en ID-kaart: voor Spanje is er geen tekst voor alleen paspoort.");}
+  }
+  save();renderChoices();renderAll();
+}
+function presetActive(p){return JSON.stringify(plan(normC({...DEFAULT_C,...p.c})))===JSON.stringify(plan(state.c));}
+function renderChoices(){
+  $("optA").setAttribute("aria-pressed",state.ab==="A");$("optB").setAttribute("aria-pressed",state.ab==="B");
+  $("presets").innerHTML=PRESETS.map((p,i)=>'<button type="button" class="opt" role="option" data-p="'+i+'" aria-selected="'+presetActive(p)+'">'+esc(p.n)+'</button>').join("");
+  $("presets").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.p];state.c=normC({...DEFAULT_C,...p.c});save();renderChoices();renderAll();});
+  const d=rules(state.c);
+  $("boxTimes").hidden=!(state.c.group==="spanje"&&state.c.status!=="vol"&&state.c.status!=="onbekend");
+  /* Two ticks instead of one choice (PO, 23 Dec): no start time and/or no end time; the block follows (plan()). */
+  $("noStartTime").checked=state.c.times==="eind"||state.c.times==="data";$("noEndTime").checked=state.c.times==="start"||state.c.times==="data";
+  $("hintTimes").textContent=d.hint.times;
+  [["status",STATUS,"optStatus","hintStatus"],["docs",DOCS,"optDocs","hintDocs"],["method",METHOD,"optMethod","hintMethod"],["group",GROUP,"optGroup","hintGroup"]].forEach(([key,opts,el,hint])=>{
+    const cur=key==="docs"?(passOnly(state.c)?"paspoort":"beide"):state.c[key];
+    $(el).innerHTML=opts.map(o=>{const off=d.all[key]||d[key][o.k];
+      return '<button type="button" class="opt" role="radio" data-key="'+key+'" data-v="'+o.k+'" aria-checked="'+(cur===o.k)+'"'+(off?' aria-disabled="true" title="'+esc(off)+'"':'')+'>'+esc(o.n)+'</button>';}).join("");
+    $(hint).textContent=d.hint[key]||"";
+    $(el).querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{
+      if(b.getAttribute("aria-disabled")==="true"){topStatus(b.title,true);return;}
+      setChoice(b.dataset.key,b.dataset.v);
+    });
+  });
+}
+let calView={};
+const cityKey=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+const PLACES={
+  city:{key:"cities",one:"stad",list:"stedenlijst",dl:"citylist",ta:"cityText",builtin:BUILTIN_CITIES}};
+const isPlace=ty=>ty==="city";
+function findPlace(kind,v){const k=cityKey(v);if(!k)return null;return state[PLACES[kind].key].find(c=>LANGS.some(l=>cityKey(c[l.k])===k))||null;}
+function refreshPlaceLists(){
+  Object.values(PLACES).forEach(P=>{
+    const list=state[P.key];
+    $(P.dl).innerHTML=list.map(c=>'<option value="'+esc(c.nl)+'">').join("");
+    $(P.ta).value=list.map(c=>[c.nl,c.en,c.es,c.fr].concat(c.post?[c.post]:[]).join(" | ")).join("\n");
+  });
+}
+function buildFields(){
+  const fields=currentFields();
+  const hid=state.hidden||(state.hidden={});
+  const shown=fields.filter(f=>!hid[f.k]),hiddenF=fields.filter(f=>hid[f.k]);
+  const sig=fields.map(f=>f.k+(hid[f.k]?"-":"+")).join("\u0001");
+  if(sig===fieldSig&&$("fields").childElementCount)return;
+  fieldSig=sig;
+  if(!fields.length){$("fields").innerHTML='<p class="hint">Dit sjabloon heeft geen velden. Zet een naam tussen [haken] om er een te maken.</p>';return;}
+  const hiddenHtml=hiddenF.length?'<div class="field"><span class="label">Verborgen velden</span><div class="hiddenlist">'+hiddenF.map(f=>'<button type="button" class="restore" data-show="'+esc(f.k)+'" title="Dit veld weer tonen">+ ['+esc(f.label)+']</button>').join("")+'</div><p class="hint">Verborgen velden behouden hun waarde in de tekst.</p></div>':"";
+  const head=(f,forId)=>'<div class="fhead">'+(forId?'<label class="fname" for="'+forId+'">':'<span class="fname">')+'['+esc(f.label)+']'+(forId?'</label>':'</span>')+'<button type="button" class="x" data-hide="'+esc(f.k)+'" aria-label="['+esc(f.label)+'] verbergen">Verberg</button></div>';
+  $("fields").innerHTML=shown.map(f=>{
+    const i=fields.indexOf(f),x=state.vals[f.k]||normVal(),ty=ftype(f.k);
+    if(ty==="date")return '<div class="field">'+head(f,null)+'<div class="cal" id="cal'+i+'"></div><div class="datesum" id="ds'+i+'"></div></div>';
+    if(ty==="time")return '<div class="field">'+head(f,'f'+i)+'<input type="time" id="f'+i+'" value="'+esc(x.time)+'"><div class="datesum" id="ds'+i+'"></div></div>';
+    return '<div class="field">'+head(f,'f'+i)+
+      '<input type="text" id="f'+i+'" value="'+esc(x.v)+'"'+(isPlace(ty)?' list="'+PLACES[ty].dl+'" autocomplete="off"':'')+' placeholder="'+(x.per?"Standaard voor lege talen":"Zelfde in alle talen")+'">'+
+      '<label class="check"><input type="checkbox" id="fp'+i+'"'+(x.per?" checked":"")+'> Verschillend per taal</label>'+
+      '<div class="perlang" id="fl'+i+'"'+(x.per?"":" hidden")+'>'+LANGS.map(l=>'<span>'+l.k+'</span><input type="text" id="f'+i+'-'+l.k+'" aria-label="['+esc(f.label)+'] in het '+l.n+'" value="'+esc(x.lang[l.k])+'" placeholder="Gebruikt de waarde hierboven">').join("")+'</div>'+
+      (isPlace(ty)?'<div class="cityrow" id="cs'+i+'"></div>':'')+'</div>';
+  }).join("")+hiddenHtml;
+  $("fields").querySelectorAll("[data-hide]").forEach(b=>b.onclick=()=>{hid[b.dataset.hide]=true;save();buildFields();});
+  $("fields").querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{delete hid[b.dataset.show];save();buildFields();});
+  shown.forEach(f=>{
+    const i=fields.indexOf(f),k=f.k,ty=ftype(k);
+    const get=()=>{if(!state.vals[k])state.vals[k]=normVal();return state.vals[k];};
+    if(ty==="date"){get();renderCal(i,k);return;}
+    if(ty==="time"){
+      const show=()=>{const x=get();$("ds"+i).innerHTML=x.time?'<span>'+LANGS.map(l=>esc(fmtTime(x.time,l.k))).join(" · ")+'</span>':'<span class="hint">Kies een tijd.</span>';};
+      $("f"+i).addEventListener("input",e=>{get().time=e.target.value;show();save();renderOuts();});show();return;
+    }
+    $("f"+i).addEventListener("input",e=>{const x=get();x.v=e.target.value;if(isPlace(ty))placeMatch(i,k,ty,f.label);save();renderOuts();});
+    $("fp"+i).addEventListener("change",e=>{const x=get(),was=x.src;setPer(i,x,e.target.checked);if(isPlace(ty)){if(!e.target.checked&&was){x.src="";topStatus("Let op: ["+f.label+"] gebruikt nu “"+x.v.trim()+"” in alle vier de talen.",true);}renderPlaceRow(i,k,ty);}save();renderOuts();});
+    LANGS.forEach(l=>$("f"+i+"-"+l.k).addEventListener("input",e=>{const x=get();x.lang[l.k]=e.target.value;if(isPlace(ty)&&x.src){x.src="hand";renderPlaceRow(i,k,ty);}save();renderOuts();}));
+    if(isPlace(ty))renderPlaceRow(i,k,ty);
+  });
+}
+function setPer(i,x,on){
+  x.per=on;$("fp"+i).checked=on;$("fl"+i).hidden=!on;
+  $("f"+i).placeholder=on?"Standaard voor lege talen":"Zelfde in alle talen";
+  LANGS.forEach(l=>{$("f"+i+"-"+l.k).value=x.lang[l.k];});
+}
+/* src: "list" (from the city list), "lookup" (Wikidata), "hand" (one of those, then edited by hand), "" (typed by hand only).
+   A different place in the main field clears names from the list or a lookup, also after a hand edit (MVA-05, PO 20 Dec), and says so. */
+/* Choosing a post in [post-stad] sets "Post" to Ambassade or Consulaat-generaal, as the city list says (PO, 23 Dec: editors
+   forget to change it). Only for [post-stad], only for a city with a type, only when it differs; the editor can change it back. */
+function postFollows(k,c){
+  if(k!=="post-stad"||!c||!c.post)return;
+  const want=c.post==="consulaat-generaal"?"B":"A";if(state.ab===want)return;
+  state.ab=want;state.editVer=want;renderChoices();buildFields();
+  topStatus("Post op \u201c"+(want==="B"?"Consulaat-generaal":"Ambassade")+"\u201d gezet: volgens NederlandWereldwijd is "+c.nl+" een "+c.post+". Klopt dat niet? Kies het hierboven zelf.");
+}
+function placeMatch(i,k,kind,label){
+  const x=state.vals[k],c=findPlace(kind,x.v);
+  if(c){x.lang={nl:c.nl,en:c.en,es:c.es,fr:c.fr};x.src="list";setPer(i,x,true);}
+  else if(x.src){x.lang=emptyLang();x.src="";setPer(i,x,false);topStatus("De namen per taal van ["+(label||k)+"] zijn gewist, omdat je een andere plaats typte.");}
+  renderPlaceRow(i,k,kind);
+  postFollows(k,c);
+}
+function renderPlaceRow(i,k,kind){
+  const el=$("cs"+i);if(!el)return;
+  const P=PLACES[kind],x=state.vals[k]||normVal(),v=x.v.trim();
+  if(!v){el.innerHTML="";return;}
+  const c=findPlace(kind,v);
+  if(x.src==="site"&&x.per){el.innerHTML='<span class="hint">Namen van de website: '+LANGS.map(l=>esc(x.lang[l.k]||v)).join(" \u00b7 ")+'</span>';return;}
+  if(c&&x.src==="list"){el.innerHTML='<span class="hint">Uit de '+P.list+': '+LANGS.map(l=>esc(c[l.k])).join(" · ")+'</span>';return;}
+  if(c&&!x.per){el.innerHTML='<span class="hint warn">Stedenlijst uitgeschakeld: “'+esc(v)+'” wordt in alle vier de talen gebruikt.</span>';return;}
+  if(c){el.innerHTML='<span class="hint">Namen met de hand aangepast.</span>';return;}
+  el.innerHTML='<span class="hint">Nog niet in de '+P.list+'. Zoek de namen online op, of vink “Verschillend per taal” aan en typ ze zelf.</span>'+
+    '<div class="btns"><button type="button" class="btn small" id="cl'+i+'">Online opzoeken</button></div><div class="lookup" id="cr'+i+'"></div>';
+  $("cl"+i).onclick=()=>lookupPlace(i,k,v);
+}
+/* Optional lookup of the four names on Wikidata; only runs when the editor clicks "Online opzoeken". */
+const WD="https://www.wikidata.org/w/api.php";
+const NOREACH='<span class="hint warn">Wikidata is niet bereikbaar. Vink “Verschillend per taal” aan en typ de namen zelf.</span>';
+async function getJSON(u){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),7000);try{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
+async function lookupPlace(i,k,name){
+  const box=$("cr"+i);box.innerHTML='<span class="hint">“'+esc(name)+'” opzoeken…</span>';
+  let res;
+  try{res=(await getJSON(WD+"?action=wbsearchentities&format=json&origin=*&type=item&limit=6&language=nl&uselang=nl&search="+encodeURIComponent(name))).search||[];}
+  catch(e){box.innerHTML=NOREACH;return;}
+  if(!res.length){box.innerHTML='<span class="hint">Geen resultaten voor “'+esc(name)+'”. Vink “Verschillend per taal” aan en typ de namen zelf.</span>';return;}
+  box.innerHTML='<span class="hint">Kies de juiste plaats:</span>'+res.map(r=>'<button type="button" class="pick" data-q="'+esc(r.id)+'"><strong>'+esc(r.label||r.id)+'</strong>'+(r.description?' · '+esc(r.description):'')+'</button>').join("");
+  box.querySelectorAll("[data-q]").forEach(b=>b.onclick=async()=>{
+    const q=b.dataset.q;box.innerHTML='<span class="hint">Namen ophalen…</span>';
+    try{
+      const e=await getJSON(WD+"?action=wbgetentities&format=json&origin=*&props=labels&languages=nl%7Cen%7Ces%7Cfr&ids="+encodeURIComponent(q));
+      const lab=(e.entities&&e.entities[q]&&e.entities[q].labels)||{},x=state.vals[k],miss=[];
+      LANGS.forEach(l=>{const n=lab[l.k]&&lab[l.k].value;x.lang[l.k]=n||"";if(!n)miss.push(l.n);});
+      x.src="lookup";setPer(i,x,true);save();renderOuts();
+      box.innerHTML='<span class="hint">Namen van Wikidata. Controleer ze in de vakken hierboven.</span>'+
+        (miss.length?'<span class="hint warn">Geen naam gevonden voor: '+miss.join(", ")+'. Daar gebruikt de tekst “'+esc(x.v.trim())+'”.</span>':'');
+    }catch(err){box.innerHTML=NOREACH;}
+  });
+}
+const daysBetween=(a,b)=>{const t=s=>{const [y,m,d]=s.split("-").map(Number);return Date.UTC(y,m-1,d);};return Math.abs(t(b)-t(a))/864e5;};
+function renderCal(i,k){
+  const x=state.vals[k],single=isSingleDate(k);
+  if(single&&x.dates.length>1)x.dates=[x.dates[0]];
+  let vw=calView[k];
+  if(!vw){const base=x.dates[0]?new Date(x.dates[0]+"T00:00"):new Date();vw=calView[k]={y:base.getFullYear(),m:base.getMonth()};}
+  const first=new Date(vw.y,vw.m,1),off=(first.getDay()+6)%7,days=new Date(vw.y,vw.m+1,0).getDate();
+  const sel=new Set(x.dates),today=isoD(new Date());
+  let h='<div class="calhead"><button type="button" class="calnav" data-nav="-1" aria-label="Vorige maand">‹</button><span>'+MONTHS.nl[vw.m]+' '+vw.y+'</span><button type="button" class="calnav" data-nav="1" aria-label="Volgende maand">›</button></div><div class="calgrid">'+
+    ["ma","di","wo","do","vr","za","zo"].map(d=>'<span class="wd">'+d+'</span>').join("");
+  for(let j=0;j<off;j++)h+='<span></span>';
+  for(let d=1;d<=days;d++){
+    const iso=vw.y+"-"+String(vw.m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    h+='<button type="button" class="day'+(iso===today?' today':'')+'" data-d="'+iso+'" aria-pressed="'+sel.has(iso)+'" aria-label="'+d+' '+MONTHS.nl[vw.m]+' '+vw.y+'">'+d+'</button>';
+  }
+  $("cal"+i).innerHTML=h+'</div>';
+  $("cal"+i).querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{let m=vw.m+(+b.dataset.nav),y=vw.y;if(m<0){m=11;y--;}if(m>11){m=0;y++;}calView[k]={y,m};renderCal(i,k);const nb=$("cal"+i).querySelector('[data-nav="'+b.dataset.nav+'"]');if(nb)nb.focus();});
+  $("cal"+i).querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{
+    const d=b.dataset.d;
+    if(single){x.dates=(x.dates.length===1&&x.dates[0]===d)?[]:[d];}
+    else if(x.dates.length===1&&x.dates[0]!==d&&daysBetween(x.dates[0],d)<=31){
+      /* First and last day picked: the days in between are picked too (PO, 23 Dec). A day can then be clicked away. */
+      const [a,z]=[x.dates[0],d].sort(),out=[];for(let t=a;t<=z;t=addDay(t,1))out.push(t);x.dates=out;}
+    else{const s2=new Set(x.dates);s2.has(d)?s2.delete(d):s2.add(d);x.dates=[...s2].sort();}
+    save();renderCal(i,k);renderOuts();const nb=$("cal"+i).querySelector('[data-d="'+d+'"]');if(nb)nb.focus();
+  });
+  $("ds"+i).innerHTML=x.dates.length?'<span>'+esc(fmtDates(x.dates,"nl"))+'</span><button type="button" class="x" id="dc'+i+'">Wissen</button>':'<span class="hint">'+(single?'Klik op een dag.':'Klik op de eerste en de laatste dag: de dagen ertussen worden ook gekozen. Klik daarna op een dag om die weg te halen of toe te voegen.')+'</span>';
+  const c=$("dc"+i);if(c)c.onclick=()=>{x.dates=[];save();renderCal(i,k);renderOuts();};
+}
+["noStartTime","noEndTime"].forEach(id=>$(id).addEventListener("change",()=>{
+  const ns=$("noStartTime").checked,ne=$("noEndTime").checked;setChoice("times",ns&&ne?"data":ns?"eind":ne?"start":"met");}));
+function buildOuts(){
+  $("outs").innerHTML=LANGS.map(l=>
+    '<article class="lang" lang="'+l.k+'"><div class="lang-head"><h2>'+l.n+' <small>'+l.k+'</small></h2>'+
+    '<div class="btns"><button class="btn small primary" data-copy="'+l.k+'">Kopieer tekst</button><button class="btn small" data-copy-html="'+l.k+'">Kopieer HTML</button></div></div>'+
+    '<div class="out" id="out-'+l.k+'"></div><textarea class="manual" id="mt-'+l.k+'" readonly hidden aria-label="Tekst om met de hand te kopiëren"></textarea><div class="status" id="st-'+l.k+'"></div></article>').join("");
+  $("outs").querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+  $("outs").querySelectorAll("[data-copy-html]").forEach(b=>b.onclick=()=>copyText(b.dataset.copyHtml,true));
+}
+function renderOuts(){
+  const p=plan(state.c),act=PRESETS.find(presetActive);
+  $("curName").textContent=act?act.n:"Eigen combinatie";
+  $("curBlocks").innerHTML=p.flat().map(id=>'<span class="bchip">'+esc(blockById[id]?blockById[id].name:id)+'</span>').join("");
+  renderSiteNote();const w=checks();$("checks").hidden=!w.length;$("checks").innerHTML=w.length?'<strong>Controleer:</strong><br>'+w.map(esc).join("<br>"):"";
+  LANGS.forEach(l=>{
+    const body=compose(l.k),st=$("st-"+l.k);$("mt-"+l.k).hidden=true;
+    const btnCopy=document.querySelector('[data-copy="'+l.k+'"]'),btnHtml=document.querySelector('[data-copy-html="'+l.k+'"]');
+    if(!body.trim()){
+      results[l.k]=null;$("out-"+l.k).innerHTML='<span class="hint">Geen tekst in het '+l.n+' in deze blokken.</span>';st.textContent="";st.className="status";
+      if(btnCopy)btnCopy.className="btn small primary";
+      if(btnHtml)btnHtml.className="btn small";
+      return;
+    }
+    const f=fill(body,l.k),r=render(f.text);
+    r.cms=render(fill(composeCms(l.k),l.k).text).cms;
+    r.missing=f.missing;
+    results[l.k]=r;
+    $("out-"+l.k).innerHTML=r.html;
+    const hasMissing=f.missing.length>0;
+    st.textContent=hasMissing?"Leeg: "+f.missing.join(", "):"";st.className="status"+(hasMissing?" danger":"");
+    if(btnCopy)btnCopy.className="btn small "+(hasMissing?"danger-fill":"primary");
+    if(btnHtml)btnHtml.className="btn small"+(hasMissing?" danger-fill":"");
+  });
+  if(!$("viewEdit").hidden)syncEditor();
+}
+/* Non-blocking checks on dates and times, shown in amber above the results. */
+const mins=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||"");return m?(+m[1])*60+(+m[2]):null;};
+function checks(){
+  const fields=currentFields(),keys=new Set(fields.map(f=>f.k)),lab={},out=[];
+  fields.forEach(f=>lab[f.k]="["+f.label+"]");
+  const vx=k=>state.vals[k]||normVal(),today=isoD(new Date());
+  const pairs=ty=>fields.filter(f=>/^start/.test(f.k)&&ftype(f.k)===ty).map(f=>[f.k,"eind"+f.k.slice(5)]).filter(([,e])=>keys.has(e)&&ftype(e)===ty);
+  let same=null;
+  pairs("date").forEach(([s,e])=>{const a=vx(s).dates[0],b=vx(e).dates[0];if(!a||!b)return;
+    if(b<a)out.push(lab[e]+" ligt vóór "+lab[s]+".");same=same!==false&&a===b;});
+  pairs("time").forEach(([s,e])=>{const a=mins(vx(s).time),b=mins(vx(e).time);
+    if(same===true&&a!==null&&b!==null&&b<=a)out.push(lab[e]+" ligt niet na "+lab[s]+", terwijl begin en eind op dezelfde dag vallen.");});
+  fields.forEach(f=>{
+    if(ftype(f.k)!=="date"||(state.c.status==="open"&&/^start/.test(f.k)))return;
+    const ds=vx(f.k).dates;if(!ds.some(d=>d<today))return;
+    out.push(lab[f.k]+(ds.length>1?": een of meer dagen liggen in het verleden.":" ligt in het verleden."));
+  });
+  /* A link address from a field that can't become a link (no web address, a space) would silently leave the link out: say so. */
+  const linkFields=new Set();
+  LANGS.forEach(l=>{for(const m of compose(l.k).matchAll(/\]\(\[([^\[\]\n]+)\]\)/g))linkFields.add(normKey(m[1]));});
+  linkFields.forEach(k=>{
+    if(LANGS.some(l=>{const v=valueOf(k,l.k);return v&&!linkTo(v).u;}))
+      out.push((lab[k]||"["+k+"]")+" is geen geldig webadres: het moet beginnen met https:// of www. en mag geen spaties bevatten. Zonder geldig adres komt er geen link in de HTML.");
+  });
+  /* An island group ("Canarische Eilanden") needs an article in the sentence ("naar de …", "aux …"), which the app can't add:
+     ask the editor to check the four texts with DeepL (PO, 21 Dec). Recognised by the words for "islands" in any of the names in use. */
+  /* The post chosen by hand differs from the city list: say so. */
+  if(keys.has("post-stad")){const c=findPlace("city",vx("post-stad").v);
+    if(c&&c.post&&(c.post==="consulaat-generaal")!==(state.ab==="B"))out.push(lab["post-stad"]+" "+c.nl+" is volgens NederlandWereldwijd een "+c.post+", maar bij Post staat "+(state.ab==="B"?"Consulaat-generaal":"Ambassade")+".");}
+  const ISLANDS=/(^|[^a-z])(eilanden|islands|islas|iles)($|[^a-z])/;
+  fields.forEach(f=>{
+    if(ftype(f.k)!=="city")return;
+    const x=vx(f.k),names=[x.v,...(x.per?LANGS.map(l=>x.lang[l.k]):[])].filter(n=>n&&n.trim());
+    const hit=names.find(n=>ISLANDS.test(cityKey(n)));
+    if(hit)out.push(lab[f.k]+" lijkt een eilandengroep (\u201c"+hit.trim()+"\u201d): in de tekst kan een lidwoord ontbreken, zoals \u201cnaar de \u2026\u201d of \u201caux \u2026\u201d. Controleer de vier teksten met DeepL voordat je ze publiceert.");
+  });
+  return out;
+}
+function renderAll(){buildFields();renderOuts();}
+/* ---------- block editor ---------- */
+const edB=()=>blockById[state.editBlock]||blockById[plan(state.c).flat()[0]]||state.blocks[0];
+const builtinOf=id=>BUILTIN_BLOCKS.find(b=>b.id===id);
+function syncEditor(){
+  const b=edB();state.editBlock=b.id;
+  const used=new Set(plan(state.c).flat());
+  const groups=[],by={};state.blocks.forEach(x=>{if(!by[x.group]){by[x.group]=[];groups.push(x.group);}by[x.group].push(x);});
+  $("blockSel").innerHTML=groups.map(g=>'<optgroup label="'+esc(g)+'">'+by[g].map(x=>'<option value="'+esc(x.id)+'">'+(used.has(x.id)?"● ":"")+esc(x.name)+'</option>').join("")+'</optgroup>').join("");
+  $("blockSel").value=b.id;
+  $("blockUse").textContent=(used.has(b.id)?"Gebruikt in de huidige tekst.":"Niet gebruikt in de huidige combinatie.")+" ● markeert de blokken in de huidige tekst.";
+  const l=state.editLang,ver=state.editVer;
+  $("verTabs").innerHTML=VERS.map(x=>'<button class="tab" role="tab" data-ver="'+x.k+'" aria-selected="'+(ver===x.k)+'">'+x.n+'</button>').join("");
+  $("langTabs").innerHTML=LANGS.map(x=>'<button class="tab" role="tab" data-lang="'+x.k+'" aria-selected="'+(l===x.k)+'">'+x.n+(b.v.A[x.k].trim()?"":'<span class="dot" title="Leeg"></span>')+'</button>').join("");
+  $("verTabs").querySelectorAll("[data-ver]").forEach(t=>t.onclick=()=>{state.editVer=t.dataset.ver;save();syncEditor();});
+  $("langTabs").querySelectorAll("[data-lang]").forEach(t=>t.onclick=()=>{state.editLang=t.dataset.lang;save();syncEditor();});
+  const own=!!b.v.B[l];
+  $("blockBody").value=ver==="B"?(b.v.B[l]||b.v.A[l]):b.v.A[l];
+  $("blockHint").textContent=ver==="B"?(own?"Het Consulaat-generaal heeft een eigen versie van deze tekst.":"Gebruikt de tekst van de Ambassade. Typ hier om het Consulaat-generaal een eigen versie te geven."):(own?"Het Consulaat-generaal heeft een eigen versie van deze tekst; bewerk die op het eigen tabblad.":"Het Consulaat-generaal gebruikt deze tekst ook.");
+  const bi=builtinOf(b.id);$("blockRestore").disabled=!!bi&&JSON.stringify(bi.v)===JSON.stringify(b.v);
+}
+let msgTimer;
+function topStatus(msg,warn){clearTimeout(msgTimer);$("status").textContent=msg;$("status").className="status"+(warn?" warn":"");if(!warn)msgTimer=setTimeout(()=>{$("status").textContent="";},2500);}
+const sayTimers={};
+function say(lang,msg,warn,keepMs){
+  const el=$("st-"+lang);if(!el){topStatus(msg,warn);return;}
+  clearTimeout(sayTimers[lang]);
+  el.textContent=msg;el.className="status"+(warn==="danger"?" danger":warn?" warn":"");
+  const ms=keepMs||(warn?3500:1800);
+  sayTimers[lang]=setTimeout(()=>{
+    const r=results[lang];
+    const hasMissing=r&&r.missing&&r.missing.length>0;
+    el.textContent=hasMissing?"Leeg: "+r.missing.join(", "):"";
+    el.className="status"+(hasMissing?" danger":"");
+  },ms);
+}
+function copyDoneMsg(lang,baseMsg){
+  const r=results[lang];
+  if(r&&r.missing&&r.missing.length){
+    say(lang,baseMsg+" — let op: lege velden ("+r.missing.join(", ")+")","danger",3800);
+  }else{
+    say(lang,baseMsg);
+  }
+}
+/* Plain text, or with html=true the HTML source for the CMS's source view (copied as text, not as formatted text). */
+async function copyText(lang,html){
+  const r=results[lang];if(!r){say(lang,"Niets om te kopiëren.",true);return;}
+  const s=html?r.cms:r.plain,done=html?"HTML gekopieerd":"Gekopieerd";
+  try{await navigator.clipboard.writeText(s);copyDoneMsg(lang,done);}
+  catch(e){
+    const ta=document.createElement("textarea");ta.value=s;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand("copy");}catch(_){}
+    ta.remove();
+    if(ok)copyDoneMsg(lang,done);
+    else{const m=$("mt-"+lang);m.value=s;m.hidden=false;m.focus();m.select();say(lang,"Kopiëren werd hier geblokkeerd. De "+(html?"HTML":"tekst")+" staat geselecteerd in het vak hierboven; druk op Ctrl+C of ⌘C.",true,8000);}
+  }
+}
+
+/* ---------- Sessies op de website (F-4 route D) ----------
+   Reads the Dutch passport pages of the NWW website and their English, Spanish and French versions through the own
+   read-only Cloudflare Worker (cloudflare/nww-proxy.mjs in the repo), lists the MVA sessions and what is due, and the
+   differences between the language versions. Network use only on a click; at most 3 requests at a time.
+   SCAN_PROXY is the Worker's address; empty means not set up yet. */
+const SCAN_PROXY="https://mva-scan.rtts-df1.workers.dev/";
+const NWW="https://www.nederlandwereldwijd.nl",NWW_SITEMAP=NWW+"/paginas/sitemap.xml",NWW_PASS=NWW+"/paspoort-id-kaart/buitenland/paspoort-";
+const NWWW_PASS="https://www.netherlandsworldwide.nl/passport-id-card/abroad/";
+const WEEKDAY=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
+const LANG_NAME={nl:"NL",en:"EN",es:"ES",fr:"FR"};
+const SCAN_STATUS={open:"open",vanaf:"nog niet open, vanaf",tussen:"nog niet open, periode",onbekend:"nog niet open, datum onbekend",vol:"volgeboekt"};
+const isoOf=(y,m,d)=>{const t=new Date(y,m,d);return t.getFullYear()===y&&t.getMonth()===m&&t.getDate()===d?isoD(t):null;};
+/* Per language: the intro sentence that marks a session, the date heading, the status sentences and the date format. */
+const SCAN_TEXT={
+  nl:{de:"",intro:"(De Nederlandse ambassade|Het Nederlandse consulaat-generaal) in ([^.\\n]+?) komt naar ([^.\\n]+?)\\.",cg:"Het",when:"Wanneer",
+      vol:"is volgeboekt\\.",notyet:"U kunt nog geen afspraak maken\\.",tussen:"Dit kan van {D} tot en met {D}",vanaf:"Dit kan vanaf {D}",
+      onbekend:"E-mail ontvangen|Informatieservice",confirm:"uiterlijk op {D}",and:"en"},
+  en:{de:"",intro:"The Dutch (Embassy|Consulate-General) in ([^.\\n]+?) will be setting up a pop-up desk in ([^\\n]+?) where",cg:"Consulate",when:"When",
+      vol:"have been booked\\.",notyet:"It is not yet possible to make an appointment\\.",tussen:"from {D} up to and including {D}",vanaf:"as of {D}",
+      onbekend:"Information Service|receive an email",confirm:"no later than {D}",and:"and"},
+  es:{de:"de ",intro:"(La embajada|El consulado general) de los Países Bajos en ([^.\\n]+?) va a visitar ([^.\\n]+?)\\.",cg:"El",when:"Cuándo",
+      vol:"Ya no quedan citas disponibles",notyet:"Todavía no (?:se )?puede pedir cita\\.",tussen:"desde el {D} hasta el {D}",vanaf:"desde el {D}",
+      onbekend:"Servicio de Información|correo electrónico en cuanto",confirm:"como máximo el {D}",and:"y"},
+  fr:{de:"",intro:"(L[’']ambassade|Le consulat général) des Pays-Bas (?:à|au|aux) ([^.\\n]+?) organisera une permanence consulaire temporaire (?:à|au|aux) ([^.\\n]+?)\\.",cg:"Le",when:"Quand",
+      vol:"Aucune date n[’']est disponible",notyet:"pas possible de prendre rendez-vous\\.",tussen:"du {D} au {D} inclus",vanaf:"à partir du {D}",
+      onbekend:"lettre d[’']information|recevoir un mail",confirm:"au plus tard le {D}",and:"et"}};
+const scanRe={};
+function scanCfg(l){
+  if(scanRe[l])return scanRe[l];
+  const t=SCAN_TEXT[l],D="((?:1er|\\d{1,2}) "+t.de+"(?:"+MONTHS[l].join("|")+") "+t.de+"\\d{4})",withD=x=>new RegExp(x.split("{D}").join(D),"i");
+  return scanRe[l]={months:MONTHS[l].map(m=>m.toLowerCase()),intro:new RegExp(t.intro,"g"),cg:t.cg,
+    when:new RegExp("^#{2,6} *(?:"+t.when+")\\s*\\??\\s*\\n+(.+)$","mi"),vol:new RegExp(t.vol),notyet:new RegExp(t.notyet),
+    tussen:withD(t.tussen),vanaf:withD(t.vanaf),onbekend:new RegExp(t.onbekend),confirm:withD(t.confirm),and:t.and};
+}
+function normDates(s,l){s=s.trim().replace(/\.$/,"").replace(/1er/g,"1");if(l==="es")s=s.replace(/(^|\s)de(?=\s|$)/g," ");return s.replace(/\s+/g," ");}
+function oneDate(s,l){const p=normDates(s,l).split(" "),mo=scanCfg(l).months.indexOf((p[1]||"").toLowerCase());return p.length===3&&mo>=0?isoOf(+p[2],mo,+p[0]):null;}
+/* "8, 9 en 10 februari 2027", "30 November and 1 December 2026", "8, 9 y 10 de febrero de 2027" -> ISO dates, or null */
+function dateList(s,l){
+  const c=scanCfg(l),parts=normDates(s,l).split(new RegExp(",\\s*|\\s+"+c.and+"\\s+")).map(p=>p.trim()).filter(Boolean);if(!parts.length)return null;
+  const out=[];let mo=null,yr=null;
+  for(const p of parts.reverse()){
+    const m=/^(\d{1,2})(?: (\S+))?(?: (\d{4}))?$/.exec(p);if(!m)return null;
+    if(m[2]){mo=c.months.indexOf(m[2].toLowerCase());if(mo<0)return null;}
+    if(m[3])yr=+m[3];if(mo===null||yr===null)return null;
+    const d=isoOf(yr,mo,+m[1]);if(!d)return null;out.push(d);
+  }
+  return out.sort();
+}
+const addDay=(iso,n)=>{const [y,m,d]=iso.split("-").map(Number);return isoD(new Date(y,m-1,d+n));};
+const OWN_SITE=/nederlandwereldwijd\.nl|netherlandsworldwide\.nl/;
+/* A session is found by its intro sentence; its section (from the h1-h3 heading before it) gives the dates, the status,
+   the confirmation date, the e-mail addresses, the external links and the surcharge amount. Nothing is guessed. */
+function readSessions(md,url,lang){
+  lang=lang||"nl";const c=scanCfg(lang);
+  const heads=[...md.matchAll(/^#{1,3} +(.+?)\s*$/gm)],out=[],seen=new Set();
+  c.intro.lastIndex=0;
+  for(const m of md.matchAll(c.intro)){
+    let start=0,end=md.length,title="";
+    for(const h of heads){if(h.index<=m.index){start=h.index;title=h[1];}else{end=h.index;break;}}
+    const sec=md.slice(start,end),key=title+"|"+m[3];if(seen.has(key))continue;seen.add(key);
+    const s={lang,url,post:m[2].trim(),city:m[3].trim(),type:m[1].startsWith(c.cg)?"consulaat-generaal":"ambassade",dates:null,status:null,from:null,until:null,confirm:null,problems:[]};
+    const w=c.when.exec(sec);
+    if(w)s.dates=dateList(w[1],lang);
+    if(!s.dates)s.problems.push(w?"data niet te lezen: \u201c"+w[1].trim().slice(0,80)+"\u201d":"geen kopje met de data");
+    const lo=c.notyet.exec(sec);let v;
+    const rest=lo?sec.slice(lo.index+lo[0].length,(sec.indexOf("\n\n",lo.index)+1||sec.length+1)-1).replace(/\\\n/g," ").replace(/\n/g," "):"";
+    if(c.vol.test(sec))s.status="vol";
+    else if(!lo)s.status="open";
+    else if((v=c.tussen.exec(rest))){s.status="tussen";s.from=oneDate(v[1],lang);s.until=oneDate(v[2],lang);}
+    else if((v=c.vanaf.exec(rest))){s.status="vanaf";s.from=oneDate(v[1],lang);}
+    else if(c.onbekend.test(rest))s.status="onbekend";
+    else s.problems.push("status in de \u201cLet op\u201d-regel niet te lezen");
+    const cf=c.confirm.exec(sec);s.confirm=cf?oneDate(cf[1],lang):null;
+    s.emails=[...new Set((sec.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[]).map(e=>e.toLowerCase()))].sort();
+    /* links without their query string: booking systems use a different code per language (VFS ?P=...) */
+    s.links=[...new Set([...sec.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].map(x=>x[1]).filter(u=>!OWN_SITE.test(u)).map(u=>u.split("?")[0].split("#")[0].replace(/\/$/,"")))].sort();
+    s.amounts=[...new Set([...sec.matchAll(/€\s?(\d+[.,]\d{2})|(\d+[.,]\d{2})\s?(?:euros?|€)/g)].map(x=>(x[1]||x[2]).replace(",",".")))].sort();
+    s.sec=sec;
+    out.push(s);
+  }
+  return out;
+}
+/* The English, Spanish and French versions listed in the Dutch page's front matter; only passport pages on netherlandsworldwide.nl. */
+function alternatesOf(md){
+  const fm=md.startsWith("---")?md.split("---")[1]||"":"",out={};
+  for(const m of fm.matchAll(/language: "([a-z]{2})"\s*\n\s*url: "([^"]+)"/g))
+    if(/^(en|es|fr)$/.test(m[1])&&m[2].startsWith(NWWW_PASS)&&/^apply-[a-z0-9-]+(\.(es|fr))?$/.test(m[2].slice(NWWW_PASS.length)))out[m[1]]=m[2];
+  return out;
+}
+function scanActions(s){
+  const a=[];
+  if(s.from)a.push({due:s.from,what:"boeken gaat open: afspraakinstructies toevoegen"});
+  if(s.dates)a.push({due:addDay(s.dates[s.dates.length-1],1),what:"sessie voorbij: van de website halen"});
+  return a;
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+/* Pairs the Dutch sessions with another language's: same dates first, then the same place name, then by order on the page. */
+function pairSessions(nl,other){
+  const pairs=[],ln=[...nl],lo=[...other];
+  const take=test=>{for(const s of [...ln]){const o=lo.find(o=>test(s,o));if(o){pairs.push([s,o]);ln.splice(ln.indexOf(s),1);lo.splice(lo.indexOf(o),1);}}};
+  take((s,o)=>s.dates&&same(s.dates,o.dates));take((s,o)=>cityKey(s.city)===cityKey(o.city));
+  while(ln.length&&lo.length)pairs.push([ln.shift(),lo.shift()]);
+  return {pairs,onlyNl:ln,onlyOther:lo};
+}
+function compareSessions(a,b){
+  const L=LANG_NAME[b.lang],d=x=>x?fmtDates([x],"nl"):"niet gevonden",span=ds=>ds?fmtDates(ds,"nl"):"niet te lezen",out=[];
+  if(!same(a.dates,b.dates))out.push("data: NL "+span(a.dates)+", "+L+" "+span(b.dates));
+  if(a.status!==b.status)out.push("status: NL "+(SCAN_STATUS[a.status]||"niet te lezen")+", "+L+" "+(SCAN_STATUS[b.status]||"niet te lezen"));
+  else if(a.from!==b.from||a.until!==b.until)out.push("boekingsperiode: NL "+d(a.from)+(a.until?" t/m "+d(a.until):"")+", "+L+" "+d(b.from)+(b.until?" t/m "+d(b.until):""));
+  if(a.confirm!==b.confirm)out.push("bevestiging uiterlijk: NL "+d(a.confirm)+", "+L+" "+d(b.confirm));
+  if(!same(a.emails,b.emails))out.push("e-mailadressen: NL "+(a.emails.join(", ")||"geen")+", "+L+" "+(b.emails.join(", ")||"geen"));
+  if(!same(a.links,b.links))out.push("links: NL "+(a.links.join(", ")||"geen")+"; "+L+" "+(b.links.join(", ")||"geen"));
+  if(!same(a.amounts,b.amounts)){const f=x=>x.map(v=>"\u20ac "+v.replace(".",",")).join(", ")||"geen bedrag";out.push("toeslag: NL "+f(a.amounts)+", "+L+" "+f(b.amounts));}
+  if(a.type!==b.type)out.push("soort post: NL "+a.type+", "+L+" "+b.type);
+  return out;
+}
+function analyseScan(groups){
+  const sessions=[],diffs=[];
+  groups.forEach(g=>{
+    const nl=g.by.nl||[];nl.forEach(s=>s.langs=["NL"]);sessions.push(...nl);
+    ["en","es","fr"].forEach(l=>{
+      if(!g.by[l])return;
+      const p=pairSessions(nl,g.by[l]);
+      p.pairs.forEach(([a,b])=>{a.langs.push(LANG_NAME[l]);(a.alt||(a.alt={}))[l]={city:b.city,post:b.post};compareSessions(a,b).forEach(t=>diffs.push({s:a,what:t,urls:[a.url,b.url]}));});
+      p.onlyNl.forEach(a=>diffs.push({s:a,what:"staat op de NL-pagina, niet op de "+LANG_NAME[l]+"-pagina",urls:[a.url,g.urls[l]]}));
+      p.onlyOther.forEach(b=>diffs.push({s:b,what:"staat op de "+LANG_NAME[l]+"-pagina, niet op de NL-pagina",urls:[b.url,g.urls.nl]}));
+      g.by[l].filter(b=>b.problems.length).forEach(b=>diffs.push({s:b,what:LANG_NAME[l]+"-pagina niet te lezen: "+b.problems.join("; "),urls:[b.url]}));
+    });
+  });
+  return {sessions,diffs};
+}
+let scanning=false;
+async function scanText(u){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);
+  try{const r=await fetch(SCAN_PROXY+(SCAN_PROXY.includes("?")?"&":"?")+"url="+encodeURIComponent(u),{signal:ac.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.text();}
+  finally{clearTimeout(t);}
+}
+async function runScan(){
+  const st=$("scanStatus"),out=$("scanOut");
+  if(!SCAN_PROXY){st.className="status warn";st.textContent="De koppeling met de website (Cloudflare Worker) is nog niet ingesteld. Vraag de beheerder van dit bestand om het Worker-adres in te vullen.";return;}
+  if(scanning)return;
+  scanning=true;$("scanBtn").disabled=true;out.innerHTML="";st.className="status";
+  try{
+    st.textContent="Sitemap ophalen\u2026";
+    const xml=await scanText(NWW_SITEMAP);
+    const urls=[...new Set([...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m=>m[1]).filter(u=>u.startsWith(NWW_PASS)&&/^[a-z0-9-]+$/.test(u.slice(NWW_PASS.length))))].sort();
+    if(!urls.length)throw new Error("geen paspoortpagina's in de sitemap");
+    const groups=[],failed=[],pages={nl:0,en:0,es:0,fr:0};let next=0,done=0;
+    const lane=async()=>{while(next<urls.length){const u=urls[next++],g={by:{},urls:{nl:u}};pages.nl++;
+      try{
+        const md=await scanText(u);g.by.nl=readSessions(md,u,"nl");
+        for(const [l,au] of Object.entries(alternatesOf(md))){pages[l]++;g.urls[l]=au;
+          try{g.by[l]=readSessions(await scanText(au),au,l);}catch(e){failed.push(au);}}
+        groups.push(g);
+      }catch(e){failed.push(u);}
+      done++;st.textContent="Pagina's lezen: "+done+" van "+urls.length+" landen\u2026";}};
+    await Promise.all([lane(),lane(),lane()]);
+    groups.sort((a,b)=>a.urls.nl<b.urls.nl?-1:1);
+    showScan(analyseScan(groups),failed.sort(),pages);
+  }catch(e){st.className="status warn";st.textContent="De website kon niet worden gelezen via de koppeling ("+(e.name==="AbortError"?"geen antwoord":e.message)+"). Probeer het later opnieuw.";}
+  finally{scanning=false;$("scanBtn").disabled=false;}
+}
+function showScan({sessions,diffs},failed,pages){
+  const now=new Date(),today=isoD(now),m0=new Date(now);m0.setDate(now.getDate()-((now.getDay()+6)%7));
+  const mon=isoD(m0),sun=addDay(mon,6);
+  const nice=iso=>{const [y,m,d]=iso.split("-").map(Number);return WEEKDAY[new Date(y,m-1,d).getDay()]+" "+fmtDates([iso],"nl");};
+  const where=s=>s.city+" ("+s.type+" "+s.post+")";
+  const page=u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(u.slice(u.lastIndexOf("/")+1))+'</a>';
+  const week=[],late=[];
+  sessions.forEach(s=>scanActions(s).forEach(a=>{if(a.due<mon)late.push([a,s]);else if(a.due<=sun)week.push([a,s]);}));
+  const byDue=l=>l.sort((x,y)=>x[0].due<y[0].due?-1:x[0].due>y[0].due?1:0);
+  const li=([a,s])=>'<li><strong>'+esc(nice(a.due))+'</strong> \u2013 '+esc(where(s))+' \u2013 '+esc(a.what)+' ('+page(s.url)+')</li>';
+  const part=(id,title,items,empty)=>'<section id="'+id+'"><h3 class="scanh">'+esc(title)+'</h3>'+(items.length?'<ul>'+items.join("")+'</ul>':'<p class="hint">'+esc(empty)+'</p>')+'</section>';
+  /* Sorted by the date of the next action (PO, 23 Dec). Every action found is still open, since the page still shows the old
+     state, so an overdue one counts and comes first. Sessions without an action (unreadable dates) go last, then by first day. */
+  const nextOf=s=>scanActions(s).sort((a,b)=>a.due<b.due?-1:1)[0];
+  const key=s=>{const nx=nextOf(s);return (nx?nx.due:"9999")+"|"+((s.dates||["9999"])[0]);};
+  /* One card per session; a click loads it into the main screen for editing (PO, 28 Dec). */
+  scanSessions=[...sessions].sort((a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:0);
+  const cards=scanSessions.map((s,i)=>{
+    const nx=nextOf(s);
+    const book=s.from?(s.until?": boeken van "+fmtDates([s.from],"nl")+" tot en met "+fmtDates([s.until],"nl"):": boeken vanaf "+fmtDates([s.from],"nl")):"";
+    return '<div class="scard"><button type="button" class="scardbtn" data-card="'+i+'" title="Klik om deze sessie te bewerken">'+
+      '<span class="scity">'+esc(s.city)+'</span><span class="smeta">'+esc(s.type+" "+s.post)+'</span>'+
+      '<span>'+(s.dates?esc(fmtDates(s.dates,"nl")):'<span class="miss">data niet te lezen</span>')+'</span>'+
+      '<span class="smeta">'+esc((SCAN_STATUS[s.status]||"status niet te lezen")+book)+'</span>'+
+      (nx?'<span class="snext">'+esc(nice(nx.due)+": "+nx.what)+(nx.due<mon?' <span class="miss">(achterstallig)</span>':"")+'</span>':"")+
+      '<span class="smeta">Talen: '+esc(s.langs.join(", "))+'</span><span class="sedit">Bewerken ›</span></button>'+
+      '<div class="slink">'+page(s.url)+'</div></div>';
+  }).join("");
+  $("scanStatus").textContent=pages.nl+" Nederlandse, "+pages.en+" Engelse, "+pages.es+" Spaanse en "+pages.fr+" Franse paspoortpagina's gecontroleerd, "+failed.length+" niet geladen, "+sessions.length+" sessies gevonden ("+fmtDates([today],"nl")+").";
+  $("scanOut").innerHTML=
+    part("scanWeek","Te doen deze week ("+nice(mon)+" t/m "+nice(sun)+")",byDue(week).map(li),"Niets te doen deze week.")+
+    part("scanOverdue","Achterstallig: had al moeten gebeuren",byDue(late).map(li),"Niets achterstallig.")+
+    part("scanDiffs","Verschillen tussen de taalversies (NL, EN, ES, FR)",diffs.map(x=>'<li>'+esc(where(x.s))+': '+esc(x.what)+' ('+x.urls.map(page).join(", ")+')</li>'),"Geen verschillen gevonden.")+
+    part("scanUnreadable","Gevonden maar niet te lezen: controleer met de hand",sessions.filter(s=>s.problems.length).map(s=>'<li>'+esc(where(s))+': '+esc(s.problems.join("; "))+' ('+page(s.url)+')</li>'),"Alles kon worden gelezen.")+
+    (failed.length?part("scanFailed","Pagina's die niet laadden",failed.map(u=>'<li>'+page(u)+'</li>'),""):"")+
+    '<section><h3 class="scanh">Alle sessies op de website</h3>'+(sessions.length?'<p class="hint">Op datum van de volgende actie. Klik op een sessie om de tekst bij te werken.</p><div class="scards" id="scanCards">'+cards+'</div>':'<p class="hint">Geen sessies gevonden.</p>')+'</section>';
+  $("scanOut").querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>loadSession(scanSessions[+b.dataset.card]));
+}
+/* ---------- Edit a session from the website (PO, 28 Dec) ----------
+   A card in "Sessies op de website" fills the choices and fields from what the Dutch page says, so the editor only changes
+   what changed (usually the status) and copies the new text. What the app reads is shown; nothing is guessed silently.
+   The page text that the new text no longer contains is listed, so nothing on the website disappears unnoticed. */
+let scanSessions=[];
+const SITE_LINK=/\]\((https?:\/\/[^)\s]+)\)/g;
+function sessionToState(s){
+  const sec=s.sec||"",said=[],c={status:s.status||"open"};
+  const intro=(sec.match(/komt naar [^.\n]+\.\s*([^\n]*)/)||[])[1]||"";
+  c.docs=/ID-kaart/.test(intro)&&!/geen ID-kaart/.test(intro)?"beide":"paspoort";
+  c.group=/Niet iedereen kan een afspraak maken|aanvragen bij de tijdelijke locatie in/.test(sec)?"spanje":/U krijgt voorrang/.test(sec)?"voorrang":"iedereen";
+  const link=[...sec.matchAll(SITE_LINK)].map(m=>m[1]).find(u=>!OWN_SITE.test(u))||"";
+  c.method=/persoonlijke checklist/.test(sec)?"checklist":(/Maak online een afspraak/.test(sec)||link)?"systeem":"email";
+  /* Spain: times in "Dan kunt u een afspraak maken van D om 9.30 uur tot D om 17.00 uur." */
+  const per=(sec.match(/afspraak maken van [^\n]*?\.(?=\s|$)/)||[""])[0];
+  const tm=re=>{const m=re.exec(per);return m?String(m[1]).padStart(2,"0")+":"+m[2]:"";};
+  const st=tm(/van [^.]*? om (\d{1,2})[.:](\d{2}) uur tot/),et=tm(/tot (?:en met )?[^.]*? om (\d{1,2})[.:](\d{2}) uur/);
+  c.times=st&&et?"met":st?"start":et?"eind":"data";
+  const n=normC(c);
+  const name=(list,k)=>(list.find(x=>x.k===k)||{n:k}).n;
+  said.push("Status: "+name(STATUS,n.status));
+  if(!(n.status==="vol"))said.push("Doelgroep: "+name(GROUP,n.group));
+  said.push("Documenten: "+(passOnly(n)?"Alleen paspoort":"Paspoort en ID-kaart"));
+  if(methodUsed(n))said.push("Afspraak maken: "+name(METHOD,n.method));
+  if(n.group==="spanje"&&n.status!=="vol"&&n.status!=="onbekend")said.push("Boekingsperiode: "+(n.times==="met"?"met begin- en eindtijd":n.times==="start"?"alleen starttijd":n.times==="eind"?"alleen eindtijd":"geen tijden"));
+  /* Field values. Place names per language come from the city list, or else from the English, Spanish and French pages. */
+  const vals={},dv=ds=>normVal({dates:ds||[]}),tv=t=>normVal({time:t});
+  const place=(nl,alt,from)=>{
+    const x=normVal({v:nl}),c2=findPlace("city",nl);
+    if(c2){x.lang={nl:c2.nl,en:c2.en,es:c2.es,fr:c2.fr};x.per=true;x.src="list";return x;}
+    const names={nl:"",en:"",es:"",fr:""};let diff=false;
+    ["en","es","fr"].forEach(l=>{const a=alt&&alt[l]&&alt[l][from];if(a){names[l]=a;if(a!==nl)diff=true;}});
+    if(diff){names.nl=nl;x.lang=names;x.per=true;x.src="site";}
+    return x;
+  };
+  vals["post-stad"]=place(s.post,s.alt,"post");
+  vals["stad mva-sessie"]=place(s.city,s.alt,"city");
+  vals["datum"]=dv(s.dates);
+  vals["startdatum afspraken"]=dv(s.from?[s.from]:[]);vals["einddatum afspraken"]=dv(s.until?[s.until]:[]);
+  vals["datum bevestiging"]=dv(s.confirm?[s.confirm]:[]);
+  if(st)vals["starttijd"]=tv(st);if(et)vals["eindtijd"]=tv(et);
+  const mail=(s.emails||[])[0]||"";vals["e-mailadres post"]=normVal({v:mail});vals["e-mailadres mva"]=normVal({v:mail});
+  vals["link afsprakensysteem"]=normVal({v:link});
+  return {c:n,ab:s.type==="consulaat-generaal"?"B":"A",vals,said};
+}
+function loadSession(s){
+  const r=sessionToState(s);
+  state.c=r.c;state.ab=r.ab;state.editVer=r.ab;state.vals=r.vals;state.hidden={};calView={};fieldSig="";
+  state.loaded={s,said:r.said};
+  save();showTab(false,false);renderChoices();renderAll();
+  const b=$("fromSite");if(b.scrollIntoView)b.scrollIntoView({block:"nearest"});b.focus();
+  topStatus("Ingevuld vanaf de website: "+s.city+". Pas de keuzes aan en kopieer de nieuwe tekst.");
+}
+/* Sentences of the page that the new Dutch text doesn't contain (compared loosely: links, markup, quotes and case ignored). */
+const looseTxt=t=>String(t).replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/[\u2018\u2019]/g,"'").replace(/[#*\u2022\\]/g," ").replace(/(^|\n)\s*[-–]\s+/g,"$1").replace(/[\s\u00a0]+/g," ").trim().toLowerCase();
+function siteOnly(sec,newText){
+  const nw=looseTxt(newText),out=[];
+  sec.split("\n").slice(1).forEach(line=>{
+    const plainLine=line.replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/^[\s#*\-\u2022]+/,"").replace(/\\$/,"").trim();
+    plainLine.split(/(?<=[.?!])\s+/).forEach(t=>{const k=looseTxt(t);if(k.length>3&&!nw.includes(k)&&!out.includes(t))out.push(t);});
+  });
+  return out;
+}
+function renderSiteNote(){
+  const b=$("fromSite");if(!b)return;
+  const L=state.loaded;if(!L){b.hidden=true;b.innerHTML="";return;}
+  const s=L.s,gone=siteOnly(s.sec||"",render(fill(compose("nl"),"nl").text).plain),max=12;
+  b.hidden=false;
+  b.innerHTML='<div class="fsHead"><strong>Sessie van de website: '+esc(s.city)+' ('+esc(s.type+" "+s.post)+')</strong> <a href="'+esc(s.url)+'" target="_blank" rel="noopener">pagina</a>'+
+    '<button type="button" class="x" id="fromSiteClose" aria-label="Melding sluiten">Sluiten</button></div>'+
+    '<p>Afgelezen van de pagina, controleer: '+esc(L.said.join(" · "))+'. Taalversies op de website: '+esc((s.langs||["NL"]).join(", "))+'.</p>'+
+    '<p>Pas de keuzes aan, bijvoorbeeld de status, en kopieer daarna de nieuwe tekst voor elke taal.</p>'+
+    (gone.length?'<p><strong>Staat nu op de website, maar niet in de nieuwe tekst.</strong> Controleer of dit weg mag:</p><ul id="fromSiteGone">'+gone.slice(0,max).map(t=>'<li>'+esc(t)+'</li>').join("")+(gone.length>max?'<li>… en nog '+(gone.length-max)+' zinnen</li>':'')+'</ul>':'<p id="fromSiteGone">Alle zinnen van de website staan ook in de nieuwe tekst.</p>');
+  $("fromSiteClose").onclick=()=>{state.loaded=null;renderSiteNote();};
+}
+buildOuts();
+$("optA").onclick=()=>{state.ab="A";state.editVer="A";save();renderChoices();renderAll();};
+$("optB").onclick=()=>{state.ab="B";state.editVer="B";save();renderChoices();renderAll();};
+/* Start a new session (PO, 23 Dec): all choices, Post, field values and hidden fields back to the start, after a confirmation.
+   Edited blocks and the city list stay: they are settings, not part of a session. */
+const clearAsk=on=>{$("clearAll").hidden=on;$("clearAllYes").hidden=!on;$("clearAllNo").hidden=!on;};
+$("clearAll").onclick=()=>{clearAsk(true);$("clearAllYes").focus();};
+$("clearAllNo").onclick=()=>{clearAsk(false);$("clearAll").focus();};
+$("clearAllYes").onclick=()=>{
+  state.vals={};state.hidden={};state.c=normC({});state.ab="A";state.editVer="A";calView={};fieldSig="";state.loaded=null;
+  clearAsk(false);save();renderChoices();renderAll();$("clearAll").focus();
+  topStatus("Alles leeggemaakt: je kunt beginnen aan een nieuwe sessie. Blokken en stedenlijst zijn niet veranderd.");
+};
+$("blockSel").onchange=e=>{state.editBlock=e.target.value;save();syncEditor();};
+$("blockBody").addEventListener("input",e=>{
+  const b=edB(),l=state.editLang,val=e.target.value;
+  if(state.editVer==="B")b.v.B[l]=(val===b.v.A[l])?"":val;else b.v.A[l]=val;
+  save();buildFields();renderOuts();
+});
+$("blockRestore").onclick=()=>{const b=edB(),bi=builtinOf(b.id);if(!bi)return;b.v=JSON.parse(JSON.stringify(bi.v));save();renderAll();syncEditor();topStatus("Blok hersteld");};
+function showTab(edit,scan){
+  edit=!!edit;scan=!!scan;
+  $("tabOut").setAttribute("aria-selected",!edit&&!scan);$("tabEdit").setAttribute("aria-selected",edit);$("tabScan").setAttribute("aria-selected",scan);
+  $("viewOut").hidden=edit||scan;$("viewEdit").hidden=!edit;$("viewScan").hidden=!scan;$("resetConfirm").hidden=true;$("resetBtn").hidden=false;
+  if(edit){state.editVer=state.ab;syncEditor();}
+}
+$("tabOut").onclick=()=>showTab(false);
+$("tabEdit").onclick=()=>showTab(true);
+$("tabScan").onclick=()=>showTab(false,true);
+$("scanBtn").onclick=runScan;
+$("resetBtn").onclick=()=>{$("resetBtn").hidden=true;$("resetConfirm").hidden=false;$("resetConfirm").focus();};
+$("resetConfirm").onclick=()=>{state.blocks=normBlocks(null);indexBlocks();$("resetConfirm").hidden=true;$("resetBtn").hidden=false;fieldSig="";save();renderAll();syncEditor();topStatus("Ingebouwde blokken hersteld");};
+$("exportBtn").onclick=async()=>{const j=JSON.stringify({blocks:state.blocks,cities:state.cities,vals:state.vals,hidden:state.hidden,c:state.c,ab:state.ab},null,2);$("backup").value=j;
+  try{await navigator.clipboard.writeText(j);topStatus("Back-up gekopieerd");}catch(e){$("backup").select();topStatus("De back-up staat in het tekstvak; kopieer hem met Ctrl+C of ⌘C.",true);}};
+$("importBtn").onclick=()=>{
+  try{const d=JSON.parse($("backup").value);if(!d||typeof d!=="object")throw 0;
+    if(!Array.isArray(d.blocks)&&!d.vals)throw 0;
+    if(Array.isArray(d.blocks)){state.blocks=normBlocks(d.blocks);indexBlocks();}
+    if(d.vals&&typeof d.vals==="object")Object.entries(d.vals).forEach(([k,x])=>state.vals[k]=normVal(x));
+    if(d.hidden&&typeof d.hidden==="object")state.hidden={...d.hidden};
+    if(Array.isArray(d.cities))state.cities=normPlaces(d.cities,BUILTIN_CITIES);
+    if(d.c)state.c=normC(d.c);if(d.ab==="B"||d.ab==="A")state.ab=d.ab;
+    refreshPlaceLists();fieldSig="";save();renderChoices();renderAll();topStatus(Array.isArray(d.blocks)?"Back-up hersteld":"Veldwaarden en stedenlijst hersteld (deze back-up bevat geen blokken)");
+  }catch(e){topStatus("Deze back-up kon niet worden gelezen. Plak de volledige tekst van Back-up kopiëren.",true);}
+};
+Object.entries({city:["citySave","cityReset","steden"]}).forEach(([kind,[sv,rs,word]])=>{
+  const P=PLACES[kind];
+  $(sv).onclick=()=>{
+    const list=$(P.ta).value.split("\n").map(l=>l.split("|").map(p=>p.trim())).filter(p=>p[0]).map(([nl,en,es,fr,post])=>({nl,en,es,fr,post}));
+    state[P.key]=normPlaces(list,P.builtin).sort((a,b)=>a.nl.localeCompare(b.nl,"nl"));fieldSig="";save();refreshPlaceLists();renderAll();
+    topStatus(P.list.charAt(0).toUpperCase()+P.list.slice(1)+" opgeslagen ("+state[P.key].length+" "+word+")");
+  };
+  $(rs).onclick=()=>{state[P.key]=normPlaces(null,P.builtin);fieldSig="";save();refreshPlaceLists();renderAll();topStatus("Ingebouwde "+word+" hersteld");};
+});
+$("exportMaster").onclick=()=>{
+  const copy=PRISTINE.cloneNode(true);
+  const sc=[...copy.querySelectorAll("script")].find(x=>x.textContent.includes("/*BLOCKS*/")&&x.textContent.includes("/*CITIES*/"));
+  if(!sc){topStatus("Exporteren mislukt: de ingebouwde gegevens zijn niet gevonden in dit bestand.",true);return;}
+  const js=v=>JSON.stringify(v).replace(/<\//g,"<\\/");
+  const put=(src,tag,v)=>src.replace(new RegExp("/\\*"+tag+"\\*/[\\s\\S]*?/\\*/"+tag+"\\*/"),()=>"/*"+tag+"*/"+js(v)+"/*/"+tag+"*/");
+  let t=sc.textContent;
+  t=put(t,"BLOCKS",state.blocks.map(b=>({id:b.id,group:b.group,name:b.name,v:b.v})));
+  t=put(t,"CITIES",state.cities);
+  sc.textContent=t;
+  const html=("<!doctype html>\n"+copy.outerHTML).replace(/\r?\n/g,"\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.download="MVA-assistent.html";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  topStatus("Nieuw masterbestand gedownload. Upload het naar het gedeelde document om het oude te vervangen.");
+};
+document.querySelectorAll("[data-theme-set]").forEach(b=>b.onclick=()=>{
+  const v=b.dataset.themeSet;
+  if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",v);
+  document.querySelectorAll("[data-theme-set]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+});
+refreshPlaceLists();renderChoices();renderAll();
+})();
+</script>
+</body>
+</html>

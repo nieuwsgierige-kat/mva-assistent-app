@@ -211,11 +211,6 @@ code{font-family:var(--f-mono);font-size:.82em;background:var(--accent-soft);col
         <div class="optlist" id="optGroup" role="radiogroup" aria-labelledby="lblGroup"></div>
         <p class="hint" id="hintGroup"></p>
       </div>
-      <div class="field" id="boxTimes" hidden>
-        <span class="label" id="lblTimes">Boekingsperiode</span>
-        <div id="optTimes" role="group" aria-labelledby="lblTimes"><label class="check"><input type="checkbox" id="noStartTime"> Geen specifieke starttijd</label><label class="check"><input type="checkbox" id="noEndTime"> Geen specifieke eindtijd</label></div>
-        <p class="hint" id="hintTimes"></p>
-      </div>
       <hr>
       <div class="fhead">
         <span class="label">Velden</span>
@@ -614,10 +609,6 @@ function renderChoices(){
   $("presets").innerHTML=PRESETS.map((p,i)=>'<button type="button" class="opt" role="option" data-p="'+i+'" aria-selected="'+presetActive(p)+'">'+esc(p.n)+'</button>').join("");
   $("presets").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.p];state.c=normC({...DEFAULT_C,...p.c});save();renderChoices();renderAll();});
   const d=rules(state.c);
-  $("boxTimes").hidden=!(state.c.group==="spanje"&&state.c.status!=="vol"&&state.c.status!=="onbekend");
-  /* Two ticks instead of one choice (PO, 23 Dec): no start time and/or no end time; the block follows (plan()). */
-  $("noStartTime").checked=state.c.times==="eind"||state.c.times==="data";$("noEndTime").checked=state.c.times==="start"||state.c.times==="data";
-  $("hintTimes").textContent=d.hint.times;
   [["status",STATUS,"optStatus","hintStatus"],["docs",DOCS,"optDocs","hintDocs"],["method",METHOD,"optMethod","hintMethod"],["group",GROUP,"optGroup","hintGroup"]].forEach(([key,opts,el,hint])=>{
     const cur=key==="docs"?(passOnly(state.c)?"paspoort":"beide"):state.c[key];
     $(el).innerHTML=opts.map(o=>{const off=d.all[key]||d[key][o.k];
@@ -642,11 +633,24 @@ function refreshPlaceLists(){
     $(P.ta).value=list.map(c=>[c.nl,c.en,c.es,c.fr].concat(c.post?[c.post]:[]).join(" | ")).join("\n");
   });
 }
+/* Spain's booking period: "Geen specifieke starttijd" under [startdatum afspraken], "Geen specifieke eindtijd" under
+   [einddatum afspraken] (PO, 30 Dec; before, two ticks in the choices). Both dates are in every Spain period sentence, so a tick
+   never disappears when clicked, which it would under [starttijd] or [eindtijd]. Stored as `times`; the block follows (plan()). */
+const timesShown=()=>state.c.group==="spanje"&&state.c.status!=="vol"&&state.c.status!=="onbekend";
+const TIME_TICK={"startdatum afspraken":{id:"noStartTime",n:"Geen specifieke starttijd",on:t=>t==="eind"||t==="data"},
+  "einddatum afspraken":{id:"noEndTime",n:"Geen specifieke eindtijd",on:t=>t==="start"||t==="data"}};
+function setTimesTick(id){
+  const t=state.c.times,el=k=>$(TIME_TICK[k].id);
+  const ns=el("startdatum afspraken")?el("startdatum afspraken").checked:TIME_TICK["startdatum afspraken"].on(t);
+  const ne=el("einddatum afspraken")?el("einddatum afspraken").checked:TIME_TICK["einddatum afspraken"].on(t);
+  setChoice("times",ns&&ne?"data":ns?"eind":ne?"start":"met");
+  const back=$(id);if(back)back.focus();
+}
 function buildFields(){
   const fields=currentFields();
   const hid=state.hidden||(state.hidden={});
   const shown=fields.filter(f=>!hid[f.k]),hiddenF=fields.filter(f=>hid[f.k]);
-  const sig=fields.map(f=>f.k+(hid[f.k]?"-":"+")).join("\u0001");
+  const sig=fields.map(f=>f.k+(hid[f.k]?"-":"+")).join("\u0001")+(timesShown()?"\u0001times:"+state.c.times:"");
   if(sig===fieldSig&&$("fields").childElementCount)return;
   fieldSig=sig;
   if(!fields.length){$("fields").innerHTML='<p class="hint">Dit sjabloon heeft geen velden. Zet een naam tussen [haken] om er een te maken.</p>';return;}
@@ -654,7 +658,8 @@ function buildFields(){
   const head=(f,forId)=>'<div class="fhead">'+(forId?'<label class="fname" for="'+forId+'">':'<span class="fname">')+'['+esc(f.label)+']'+(forId?'</label>':'</span>')+'<button type="button" class="x" data-hide="'+esc(f.k)+'" aria-label="['+esc(f.label)+'] verbergen">Verberg</button></div>';
   $("fields").innerHTML=shown.map(f=>{
     const i=fields.indexOf(f),x=state.vals[f.k]||normVal(),ty=ftype(f.k);
-    if(ty==="date")return '<div class="field">'+head(f,null)+'<div class="cal" id="cal'+i+'"></div><div class="datesum" id="ds'+i+'"></div></div>';
+    const tick=timesShown()&&TIME_TICK[f.k]?'<label class="check"><input type="checkbox" id="'+TIME_TICK[f.k].id+'"'+(TIME_TICK[f.k].on(state.c.times)?" checked":"")+'> '+TIME_TICK[f.k].n+'</label>':"";
+    if(ty==="date")return '<div class="field">'+head(f,null)+'<div class="cal" id="cal'+i+'"></div><div class="datesum" id="ds'+i+'"></div>'+tick+'</div>';
     if(ty==="time")return '<div class="field">'+head(f,'f'+i)+'<input type="time" id="f'+i+'" value="'+esc(x.time)+'"><div class="datesum" id="ds'+i+'"></div></div>';
     return '<div class="field">'+head(f,'f'+i)+
       '<input type="text" id="f'+i+'" value="'+esc(x.v)+'"'+(isPlace(ty)?' list="'+PLACES[ty].dl+'" autocomplete="off"':'')+' placeholder="'+(x.per?"Standaard voor lege talen":"Zelfde in alle talen")+'">'+
@@ -664,6 +669,7 @@ function buildFields(){
   }).join("")+hiddenHtml;
   $("fields").querySelectorAll("[data-hide]").forEach(b=>b.onclick=()=>{hid[b.dataset.hide]=true;save();buildFields();});
   $("fields").querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{delete hid[b.dataset.show];save();buildFields();});
+  Object.values(TIME_TICK).forEach(t=>{const el=$(t.id);if(el)el.addEventListener("change",()=>setTimesTick(t.id));});
   shown.forEach(f=>{
     const i=fields.indexOf(f),k=f.k,ty=ftype(k);
     const get=()=>{if(!state.vals[k])state.vals[k]=normVal();return state.vals[k];};
@@ -765,8 +771,6 @@ function renderCal(i,k){
   $("ds"+i).innerHTML=x.dates.length?'<span>'+esc(fmtDates(x.dates,"nl"))+'</span><button type="button" class="x" id="dc'+i+'">Wissen</button>':'<span class="hint">'+(single?'Klik op een dag.':'Klik op de eerste en de laatste dag: de dagen ertussen worden ook gekozen. Klik daarna op een dag om die weg te halen of toe te voegen.')+'</span>';
   const c=$("dc"+i);if(c)c.onclick=()=>{x.dates=[];save();renderCal(i,k);renderOuts();};
 }
-["noStartTime","noEndTime"].forEach(id=>$(id).addEventListener("change",()=>{
-  const ns=$("noStartTime").checked,ne=$("noEndTime").checked;setChoice("times",ns&&ne?"data":ns?"eind":ne?"start":"met");}));
 function buildOuts(){
   $("outs").innerHTML=LANGS.map(l=>
     '<article class="lang" lang="'+l.k+'"><div class="lang-head"><h2>'+l.n+' <small>'+l.k+'</small></h2>'+
